@@ -1,0 +1,19 @@
+# Local configuration and downloaded Google credentials.
+config.php
+config.php.*
+config.local.php
+.env
+.env.*
+!.env.example
+!.env.sample
+client_secret*.json
+credentials*.json
+
+# Private server configuration, sessions and editing locks.
+/denkbrett-private/
+/server/private/*
+!/server/private/.htaccess
+!/server/private/access-check
+!/server/private/access-check.json
+
+*.log
