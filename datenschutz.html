@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#f6f7f8" />
+    <meta name="description" content="Wie Denkbrett Daten im Browser, auf dem Webspace und bei Google Drive verarbeitet." />
+    <title>Datenschutz · Denkbrett</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/denkbrett-icon.svg" />
+    <link rel="stylesheet" href="./legal.css?v=20261212-1" />
+  </head>
+  <body>
+    <header class="legal-header">
+      <a class="legal-brand" href="./"><img src="./assets/denkbrett-icon.svg" alt="" width="38" height="38" />Denkbrett</a>
+      <a href="./">Zum Denkbrett</a>
+    </header>
+    <main>
+      <p class="legal-meta">Stand: 12. Dezember 2026 · Entwurf</p>
+      <h1>Datenschutzerklärung</h1>
+      <p class="legal-lead">Persönliche Board-Inhalte bleiben auf deinem Gerät. Für die optionalen Drive-Funktionen verarbeiten der Server und Google zusätzliche Daten. Technische Website-Aufrufe und aktiv geöffnete externe Inhalte sind weiter unten gesondert beschrieben.</p>
+      <aside class="legal-draft" aria-label="Noch zu vervollständigende Angaben">
+        <p><strong>Dieser Entwurf enthält noch offene Punkte.</strong> Betreiberangaben sowie die Fristen für STRATO-Zugriffsprotokolle und Webspace-Backups sind eingetragen. Noch offen sind insbesondere die Bereinigung serverseitiger Sitzungs- und Sperrdaten, die Vertragsgrundlagen mit Dienstleistern und die Einwilligungsschritte für externe Videos. Diese Punkte sind unten ausdrücklich beschrieben.</p>
+      </aside>
+      <nav class="legal-toc" aria-label="Inhaltsübersicht">
+        <a href="#verantwortlich">Verantwortlich</a><a href="#lokal">Lokale Daten</a><a href="#drive">Google Drive</a><a href="#speicherdauer">Löschen und Aufbewahrung</a><a href="#rechte">Deine Rechte</a>
+      </nav>
+
+      <section id="verantwortlich">
+        <h2>1. Verantwortlich und Kontakt</h2>
+        <address>
+          <strong>Sven Sorgenfrey</strong><br />
+          Bahnhofstr. 3<br />
+          21640 Horneburg, Deutschland<br />
+          Kontakt für Datenschutzanfragen: <a href="mailto:sorgenfrey.sven@gmail.com">sorgenfrey.sven@gmail.com</a>
+        </address>
+        <p>Diese Erklärung beschreibt die Denkbrett-Installation unter <a href="https://sorgenfrey.de/denkbrett/">sorgenfrey.de/denkbrett/</a>. Für Inhalte, die andere Personen in ein Board eingeben oder mit dir teilen, können diese zusätzlich selbst datenschutzrechtlich verantwortlich sein.</p>
+      </section>
+
+      <section>
+        <h2>2. Überblick: Welche Daten liegen wo?</h2>
+        <div class="legal-table" tabindex="0" role="region" aria-label="Speicherorte der Daten, horizontal scrollbar">
+          <table>
+            <caption>Speicherung und Verarbeitung im aktuellen Denkbrett</caption>
+            <thead><tr><th scope="col">Daten</th><th scope="col">Ort</th><th scope="col">Zweck</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Boards, eingefügte Dateien und Einstellungen</th><td>Browser auf deinem Gerät</td><td>Lokales Arbeiten und Wiederöffnen</td></tr>
+              <tr><th scope="row">Lokaler Profilname und Bearbeiterangaben</th><td>Browser; Bearbeiterangaben zusätzlich im exportierten oder geteilten Board</td><td>Persönliche Anzeige und Zuordnung von Änderungen an Haftnotizen</td></tr>
+              <tr><th scope="row">Geteilte Boards</th><td>Google Drive, lokale Browserkopien; beim Lesen und Speichern Verarbeitung durch den PHP-Dienst auf dem Webspace</td><td>Teilen und Austausch des gemeinsamen Bearbeitungsstands</td></tr>
+              <tr><th scope="row">Google-Identität, Zugriffstoken und Sitzungsdaten</th><td>Geschützter Sitzungsbereich auf dem Webspace; Sitzungskennung als Browsercookie</td><td>Anmeldung und autorisierter Zugriff auf ausgewählte Dateien</td></tr>
+              <tr><th scope="row">Bearbeitungssperren und Speichervorgangskennungen</th><td>Geschützter Speicherbereich auf dem Webspace</td><td>Exklusive Bearbeitung und Schutz vor konkurrierenden Uploads</td></tr>
+              <tr><th scope="row">Technische Aufrufdaten</th><td>Webserver bzw. Hostinganbieter; bei aufgerufenen Drittanbietern zusätzlich dort</td><td>Auslieferung, Betrieb und Sicherheit</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="lokal">
+        <h2>3. Lokale Boards und dein Profil</h2>
+        <p>Denkbrett speichert Boards im Browser in einer IndexedDB-Datenbank. Dazu gehören Boardnamen, Texte, Zeichnungen, Diagramme, Positionen, Zeitangaben, Ebenen und Einstellungen. Eingefügte Bilder und unterstützte Dateien werden als Bestandteil des Boards gespeichert; Verknüpfungen enthalten die von dir eingegebene Adresse. Außerdem bleiben dein gewählter Profilname, die Einstellung zur Anzeige der letzten Bearbeiter und die Auswahl des zuletzt geöffneten Boards im Browser.</p>
+        <p>Der Profilname muss kein bürgerlicher Name sein. Beim Bearbeiten einer Haftnotiz kann er als letzter Bearbeiter im Board gespeichert werden. Das Ausblenden der Bearbeiteranzeige oder eine spätere Namensänderung entfernt bereits enthaltene Namen nicht. Beim Exportieren und Teilen werden diese Angaben mit dem Board weitergegeben.</p>
+        <p><strong>Bei ausschließlich lokaler Boardnutzung werden keine Board-Inhalte an den PHP-Dienst oder an Google Drive gesendet.</strong> Der Aufruf der Website erzeugt trotzdem die für ihre Auslieferung erforderlichen Verbindungen zum Webserver. Aktiv geöffnete externe Inhalte sind in Abschnitt 7 beschrieben.</p>
+        <p>Beim Export legt dein Browser eine Datei am von dir gewählten Speicherort ab. Ein Import liest die ausgewählte Datei auf deinem Gerät. Solche Dateien und etwaige Sicherungskopien verwaltest du selbst. Denkbrett enthält keine eigene Nutzungsanalyse, Werbung oder extern geladenen Schriftarten.</p>
+      </section>
+
+      <section>
+        <h2>4. Website und Hosting bei STRATO</h2>
+        <p>Die Website und der PHP-Dienst werden auf einem Webspace bei STRATO GmbH, Otto-Ostrowski-Straße 7, 10249 Berlin, bereitgestellt. STRATO beschreibt sein Webhosting als Speicherung in Rechenzentren in Deutschland. Beim Aufruf erhält der Webserver insbesondere deine IP-Adresse, den Zeitpunkt, die angeforderte Adresse und technische HTTP-Informationen. Je nach Serverkonfiguration können beispielsweise Browserangaben, eine verweisende Seite und Antwortstatus in Zugriffs- und Fehlerprotokollen stehen.</p>
+        <p>Die von Denkbrett bereitgestellten Dateien enthalten keine eigene Besucheranalyse. Die tatsächliche Protokollierung und mögliche Sicherungskopien des Webspaces richten sich nach dem Hostingvertrag und den Servereinstellungen. Auch URL-Parameter der Google-Anmelderückleitung können in technischen Protokollen enthalten sein; der Denkbrett-Code schreibt keine eigene Protokolldatei mit Tokens oder Board-Inhalten.</p>
+        <p>Die STRATO-Zugriffsprotokolle werden für sechs Wochen aufbewahrt. Sicherungskopien sämtlicher Daten des Webspaces werden für einen Monat vorgehalten. Sie können damit auch serverseitige Sitzungs- und Sperrdaten sowie vorhandene Protokolldateien enthalten. Diese Webspace-Backups erfassen weder die IndexedDB auf deinem Gerät noch die separat in Google Drive gespeicherten Board-Dateien.</p>
+        <p>Weitere Informationen: <a href="https://www.strato.de/datenschutz/" rel="noreferrer">STRATO-Datenschutzhinweise</a>, <a href="https://www.strato.de/faq/sicherheit/sind-meine-daten-bei-strato-sicher/" rel="noreferrer">STRATO-Speicherstandorte</a> und <a href="https://www.strato.de/faq/hosting/wo-finde-ich-meine-logfiles/" rel="noreferrer">STRATO-Zugriffsprotokolle</a>.</p>
+      </section>
+
+      <section id="drive">
+        <h2>5. Freiwillige Google-Anmeldung und Google Drive</h2>
+        <h3>Anmeldung und Berechtigungen</h3>
+        <p>Du benötigst Google nur für die Drive-Funktionen. Denkbrett erhält bei der Anmeldung eine Google-Kontokennung, deinen Google-Namen und deine E-Mail-Adresse. Dein Google-Passwort wird auf Googles Anmeldeseite eingegeben und nicht an Denkbrett übermittelt. Der örtlich gewählte Denkbrett-Profilname wird dadurch nicht automatisch ersetzt.</p>
+        <p>Die Anwendung fordert die Berechtigungen <code>openid</code>, E-Mail, Profil und <code>https://www.googleapis.com/auth/drive.file</code> an. Der Drive-Zugriff ist damit auf Dateien beschränkt, die Denkbrett erstellt oder die du der Anwendung beispielsweise über die Google-Dateiauswahl zugänglich machst. Denkbrett fordert keinen allgemeinen Zugriff auf sämtliche Drive-Dateien an.</p>
+        <p>Der PHP-Dienst speichert das Zugriffstoken, dessen Gültigkeitsende sowie die genannten Kontodaten in seiner serverseitigen Sitzung. Die aktuelle Implementierung fordert kein dauerhaftes Refresh-Token an. Für die Google-Dateiauswahl wird das Zugriffstoken vorübergehend auch an deinen Browser übermittelt. Die Auswahl lädt dafür Google-Skripte und verbindet den Browser direkt mit Google.</p>
+        <h3>Board-Inhalte und Freigaben</h3>
+        <p>Wenn du ein lokales Board in Drive bereitstellst, wird sein Inhalt als JSON-Datei im von dir ausgewählten Drive-Ordner angelegt. Darin stehen auch enthaltene Dateien und Bearbeiterangaben sowie die Adresse dieser Denkbrett-Installation. Beim Öffnen und Speichern laufen die Inhalte über den PHP-Dienst zwischen deinem Browser und Google Drive. Der Dienst verarbeitet sie im Arbeitsspeicher; die Anwendung legt auf dem Webspace keine dauerhafte Board-Inhaltsdatei an. Eine Ende-zu-Ende-Verschlüsselung ist nicht implementiert: Der Server verarbeitet den lesbaren Inhalt.</p>
+        <p>Eine lokale Kopie des geteilten Boards bleibt zusätzlich im Browser. Bei unterbrochenen oder fehlgeschlagenen Speichervorgängen können eigenständige lokale Entwürfe mit den Änderungen entstehen. Eine Freigabe nur zum Lesen verhindert nicht, dass die empfangende Person Inhalte kopiert oder exportiert.</p>
+        <p>Bei einer Einladung werden die eingegebene E-Mail-Adresse und die gewählte Rolle an Google übertragen. Google richtet die Dateiberechtigung ein und versendet die Benachrichtigung mit dem Denkbrett-Link. Personen mit Zugriff können die im Board enthaltenen Daten und gespeicherten Bearbeiternamen sehen. Dateiberechtigungen werden in Google Drive verwaltet.</p>
+        <h3>Exklusive Bearbeitung</h3>
+        <p>Für die Bearbeitungssperre speichert der Server die Google-Kontokennung, den Google-Anzeigenamen, eine abgeleitete Sitzungskennung, eine zufällige Tab-Kennung, einen gehashten Sperrschlüssel, Versions- und Boardkennungen sowie das Ablaufdatum. Der Google-Anzeigename und die verbleibende Sperrzeit können anderen Zugriffsberechtigten angezeigt werden. Die Sperre gilt jeweils 120 Sekunden und wird während der Bearbeitung erneuert. Unklar abgeschlossene Uploads werden zusätzlich mit einer Vorgangskennung und einem Zeitpunkt vermerkt.</p>
+      </section>
+
+      <section>
+        <h2>6. Cookies, Sicherheit und Empfänger</h2>
+        <p>Die lokale Funktion nutzt den Browserspeicher. Wenn du die Drive-Verbindung aufrufst, setzt der PHP-Dienst ein technisch erforderliches Sitzungscookie mit einem installationsabhängigen Namen <code>denkbrett_…</code>. Es enthält eine zufällige Sitzungskennung, keine Board-Inhalte. Bei HTTPS ist es als Secure, HttpOnly und SameSite=Lax gesetzt. Es ist als Sitzungscookie konfiguriert; die tatsächliche Aufbewahrung durch den Browser kann von dessen Sitzungswiederherstellung abhängen. Die Webspace-Sitzung enthält außerdem Schutzkennungen für Anfragen und vorübergehende Daten der Google-Anmeldung.</p>
+        <p>Verbindungen zum Webserver und zu den Google-Schnittstellen erfolgen über HTTPS. Sitzungs- und Sperrdaten liegen in einem gegen direkten Webzugriff geschützten Verzeichnis. Technisch notwendige Zugriffe durch den Betreiber und den Hostinganbieter sind möglich. Eine Verschlüsselung der gespeicherten Sitzungsdaten durch die Anwendung ist nicht vorgesehen.</p>
+        <p>Empfänger sind im erforderlichen Umfang der Hostinganbieter, Google und die Personen, denen du Zugriff gibst. Google verarbeitet Daten nach seinen eigenen Bedingungen, unter anderem für Anmeldung, API-Aufrufe und Dateispeicherung. Dabei ist eine Verarbeitung außerhalb der EU bzw. des EWR, insbesondere in den USA, möglich; ein ausschließlicher EU-Speicherort wird durch Denkbrett nicht zugesichert. Informationen zu Empfängern, internationalen Übermittlungen und Schutzmaßnahmen findest du in <a href="https://policies.google.com/privacy?hl=de" rel="noreferrer">Googles Datenschutzerklärung</a>.</p>
+        <p>Der Denkbrett-Code verkauft keine Google-Nutzerdaten und verwendet sie nicht für Werbung oder das Training von KI-Modellen. Er nutzt sie für die beschriebenen Anmelde-, Datei- und Zusammenarbeitsfunktionen. Für die Nutzung der Google-API-Daten gelten die <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noreferrer">Google API Services User Data Policy</a> einschließlich ihrer Limited-Use-Anforderungen.</p>
+        <p class="legal-draft"><strong>Vor der öffentlichen Freigabe zu bestätigen:</strong> die für den konkreten Betrieb geltenden Auftragsverarbeitungsvereinbarungen, Rollen der Anbieter und Rechtsgrundlagen bzw. Garantien für Drittlandübermittlungen. Die Verweise auf Anbieterinformationen ersetzen diese Prüfung nicht.</p>
+      </section>
+
+      <section>
+        <h2>7. Externe Links und aktiv gestartete Videos</h2>
+        <p>Eine im Board gespeicherte Verknüpfung öffnet ihren Anbieter erst beim entsprechenden Aufruf. YouTube- und Vimeo-Videos können über die Aktion „Video auf dem Canvas abspielen“ eingebettet werden. Dann verbindet sich dein Browser direkt mit YouTube über <code>youtube-nocookie.com</code> bzw. mit Vimeo über <code>player.vimeo.com</code>. Die Anbieter erhalten dabei mindestens die technisch erforderlichen Verbindungsdaten wie deine IP-Adresse; abhängig vom Anbieter und deiner Anmeldung können weitere Nutzungsdaten oder Speicherzugriffe hinzukommen. Das gilt auch bei einem ansonsten lokalen Board. Der gesamte Board-Inhalt wird für die Videowiedergabe nicht absichtlich an den Anbieter gesendet.</p>
+        <p>Die Einbettung nutzt eine No-Referrer-Einstellung; der YouTube-Modus schließt nicht jede Datenverarbeitung aus. Näheres: <a href="https://policies.google.com/privacy?hl=de" rel="noreferrer">Google/YouTube-Datenschutz</a> und <a href="https://vimeo.com/privacy" rel="noreferrer">Vimeo-Datenschutz</a>.</p>
+        <p class="legal-draft"><strong>Vor der öffentlichen Freigabe zu prüfen:</strong> zusätzliche Informations- und Einwilligungsschritte für externe Videoplayer. Der aktuelle Code lädt den Player nach Betätigung der Abspielaktion, ohne einen zusätzlichen Einwilligungsdialog.</p>
+      </section>
+
+      <section id="speicherdauer">
+        <h2>8. Aufbewahrung, Löschen und Verbindung trennen</h2>
+        <ul>
+          <li><strong>Browser:</strong> Boards und Profil bleiben bis zur Löschung in der App, bis zum Löschen der Websitedaten oder bis zu einer Speicherbereinigung des Browsers gespeichert. Profil und sämtliche lokalen Kopien entfernst du über die Websitedaten dieser Domain in deinen Browsereinstellungen. Sichere benötigte Boards vorher per Export.</li>
+          <li><strong>Google Drive:</strong> Das Entfernen eines geteilten Boards aus Denkbrett löscht nur die lokale Kopie. Die Drive-Datei, ihre Freigaben, der Papierkorb und mögliche Versionen müssen gesondert in Google Drive verwaltet werden. Bereits exportierte oder anderweitig kopierte Inhalte anderer Personen werden dadurch nicht zurückgerufen.</li>
+          <li><strong>Anmeldung:</strong> „Google trennen“ zerstört die aktuelle serverseitige Sitzung. Das Zugriffstoken ist höchstens etwa eine Stunde gültig. Ablauf des Tokens oder Schließen des Browsers bedeutet jedoch nicht automatisch, dass die serverseitige Sitzungsdatei sofort gelöscht wird. Die Bereinigung inaktiver Sitzungen hängt von den PHP-Einstellungen des Hostings ab. Die Google-Autorisierung kannst du zusätzlich in den <a href="https://myaccount.google.com/connections" rel="noreferrer">Verbindungen deines Google-Kontos</a> widerrufen. Drive-Dateien und Browserkopien bleiben dabei erhalten.</li>
+          <li><strong>Sperrdaten:</strong> Bei regulärem Freigeben wird der personenbezogene Sperrzustand geleert. Bloßer Ablauf einer Sperre löscht deren Datensatz nicht automatisch; er kann bis zur nächsten Übernahme oder administrativen Bereinigung bestehen bleiben. Ungeklärte Upload-Zustände bleiben bis zur Klärung gespeichert. Der Code enthält keinen allgemeinen zeitgesteuerten Löschlauf für diese Dateien.</li>
+          <li><strong>Protokolle und Sicherungen:</strong> STRATO-Zugriffsprotokolle werden sechs Wochen und Webspace-Backups einen Monat aufbewahrt. Eine Löschung im laufenden Betrieb entfernt vorhandene Sicherungskopien nicht sofort; die Daten können dort bis zum Ablauf der Backup-Aufbewahrung enthalten sein.</li>
+        </ul>
+        <p class="legal-draft"><strong>Noch festzulegen:</strong> tatsächliche PHP-Sitzungsbereinigung sowie ein Löschkonzept mit Fristen für abgelaufene Sperrdaten und abgeschlossene Störungen. Die technische Gültigkeit einer Kennung ist keine verbindliche Löschfrist. Die oben genannten Hostingfristen betreffen Zugriffsprotokolle und Sicherungskopien, nicht automatisch diese Dateien im laufenden Webspace.</p>
+      </section>
+
+      <section>
+        <h2>9. Zwecke und Rechtsgrundlagen</h2>
+        <p>Die Bereitstellung der von dir angeforderten lokalen Funktionen und Drive-Zusammenarbeit erfolgt, soweit personenbezogene Daten betroffen sind, zur Durchführung des Nutzungsverhältnisses nach Art. 6 Abs. 1 Buchst. b DSGVO. Technische Sicherheit und der Betrieb einschließlich erforderlicher Protokollierung beruhen auf Art. 6 Abs. 1 Buchst. f DSGVO; das Interesse besteht in einem sicheren und funktionsfähigen Angebot. Soweit eine gesonderte Einwilligung erforderlich und eingeholt wird, gilt Art. 6 Abs. 1 Buchst. a DSGVO. Unbedingt erforderliche Speicherzugriffe für ausdrücklich angeforderte Funktionen richten sich nach § 25 Abs. 2 Nr. 2 TDDDG; andere einwilligungspflichtige Zugriffe setzen eine entsprechende Einwilligung voraus.</p>
+        <p>Die Nutzung von Google Drive ist freiwillig. Ohne Google-Anmeldung kannst du lokal arbeiten, aber keine Drive-Boards öffnen oder teilen. Kontodaten und technische Kennungen sind für die von dir angeforderte Drive-Funktion notwendig. Denkbrett trifft keine automatisierten Entscheidungen mit rechtlicher Wirkung und erstellt keine eigenen Werbeprofile.</p>
+      </section>
+
+      <section id="rechte">
+        <h2>10. Deine Rechte</h2>
+        <p>Nach den gesetzlichen Voraussetzungen hast du Rechte auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und Datenübertragbarkeit. Einer Verarbeitung aufgrund berechtigter Interessen kannst du aus Gründen deiner besonderen Situation widersprechen. Eine Einwilligung kannst du mit Wirkung für die Zukunft widerrufen. Außerdem kannst du dich bei einer Datenschutzaufsichtsbehörde beschweren, insbesondere an deinem Aufenthalts- oder Arbeitsort oder am Ort des vermuteten Verstoßes.</p>
+        <p>Kontaktiere hierfür den oben genannten Verantwortlichen. Auf ausschließlich in deinem Browser liegende Daten hat der Betreiber keinen Fernzugriff; lokale Löschung und Export kannst du selbst vornehmen. Bei geteilten Inhalten kann zusätzlich die Person zuständig sein, die das Board bereitgestellt hat.</p>
+      </section>
+    </main>
+    <footer class="legal-footer"><a href="./">Zum Denkbrett</a><a href="./nutzungsbedingungen.html">Nutzungsbedingungen</a></footer>
+  </body>
+</html>

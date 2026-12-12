@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#f6f7f8" />
+    <meta name="description" content="Dein Canvas für Ideen, Diagramme und gemeinsame Pläne." />
+    <title>Denkbrett</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/denkbrett-icon.svg" />
+    <link rel="stylesheet" href="./styles.css?v=palette-20261212-1" />
+    <link rel="stylesheet" href="./canvasboard.css?v=palette-20261212-1" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="board-header panel">
+        <a class="brand" href="#" aria-label="Denkbrett – Boardübersicht"><img class="canvas-logo" src="./assets/denkbrett-icon.svg" alt="" width="38" height="38" /><span class="brand-name">Denk<span>brett</span></span></a>
+        <div class="top-divider"></div>
+        <button class="board-trigger" id="board-trigger" title="Boards öffnen"><span class="board-trigger-copy"><strong id="board-title">Produktstrategie</strong><small><span id="board-scope">Persönlicher Arbeitsbereich</span> <span>⌄</span></small></span></button>
+        <button class="header-menu" id="board-options" title="Board-Einstellungen" aria-label="Board-Einstellungen">•••</button>
+      </div>
+      <div class="header-actions panel">
+        <div class="history-controls" role="group" aria-label="Bearbeitungsschritte">
+          <button id="undo-button" title="Rückgängig (Strg/⌘+Z)" aria-label="Rückgängig">↶</button><button id="redo-button" title="Wiederholen (Strg/⌘+Umschalt+Z)" aria-label="Wiederholen">↷</button>
+        </div>
+        <details id="drive-status" class="drive-status" hidden>
+          <summary id="drive-menu-toggle" class="top-button drive-menu-toggle" aria-label="Bearbeitung und Freigabe" aria-controls="drive-menu-panel">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 11-11 4 4L8 20l-5 1ZM13 7l4 4M4 16l4 4"/></svg><span>Bearbeiten</span>
+            <svg class="drive-menu-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+          </summary>
+          <div id="drive-menu-panel" class="drive-menu-panel panel" aria-label="Geteiltes Board">
+            <strong>Geteiltes Board</strong>
+            <p id="drive-status-text" role="status" aria-live="polite"></p>
+            <button id="drive-edit" class="secondary-button" type="button">Bearbeitung starten</button>
+            <button id="drive-finish" class="secondary-button" type="button" hidden>Speichern & freigeben</button>
+            <button id="drive-refresh" class="secondary-button" type="button">Aktualisieren</button>
+          </div>
+        </details>
+        <div class="save-state" id="save-state"><span class="save-dot"></span><span id="save-label">Gespeichert</span></div>
+        <button class="top-button" id="share-button" type="button" aria-label="Board teilen" title="Board teilen"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-4M9 14l6 4"/></svg><span>Teilen</span></button>
+        <button class="top-button" id="present-button"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="m9 21 3-4 3 4M10 8l5 3-5 3Z"/></svg><span>Präsentieren</span></button>
+        <button class="top-button primary-button" id="export-button"><svg viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg><span>Exportieren</span></button>
+        <button class="avatar" id="privacy-button" title="Nutzermenü" aria-label="Nutzermenü" aria-expanded="false" aria-controls="user-menu">Du</button>
+      </div>
+    </header>
+
+    <dialog id="share-dialog" class="share-dialog" aria-labelledby="share-title">
+      <div class="dialog-head"><h2 id="share-title">Board mit Google Drive teilen</h2><button id="share-close" type="button" aria-label="Teilen schließen">×</button></div>
+      <p>Alle können den gespeicherten Stand ansehen. Jeweils eine Person kann das Board bearbeiten.</p>
+      <p id="drive-account"></p>
+      <p id="drive-message" role="status" aria-live="polite"></p>
+      <div class="share-actions">
+        <button id="drive-login" class="primary-button" type="button">Mit Google verbinden</button>
+        <button id="drive-publish" class="primary-button" type="button" hidden>Dieses Board in Drive bereitstellen</button>
+        <button id="drive-open" class="secondary-button" type="button" hidden>Board aus Drive öffnen</button>
+        <button id="drive-logout" class="secondary-button" type="button" hidden>Google trennen</button>
+      </div>
+      <section id="drive-sharing" hidden>
+        <label for="drive-link">Denkbrett-Link</label>
+        <div class="share-link-row"><input id="drive-link" type="url" readonly /><button id="drive-copy" class="secondary-button" type="button">Kopieren</button></div>
+        <form id="drive-invite-form" class="share-invite">
+          <label for="drive-email">Person einladen</label>
+          <input id="drive-email" type="email" autocomplete="email" placeholder="name@beispiel.de" required maxlength="254" />
+          <select id="drive-role" aria-label="Zugriffsrecht"><option value="reader">Kann ansehen</option><option value="writer">Kann bearbeiten</option></select>
+          <button class="primary-button" type="submit">Einladen</button>
+        </form>
+        <a id="drive-manage" target="_blank" rel="noopener noreferrer">Zugriffe in Google Drive verwalten ↗</a>
+      </section>
+      <p class="share-note">Eine lokale Kopie bleibt in diesem Browser. Noch nicht übertragene Änderungen werden bei einer unterbrochenen Bearbeitung als eigener Entwurf gesichert.</p>
+    </dialog>
+
+    <aside id="user-menu" class="user-menu panel" aria-label="Nutzermenü" hidden>
+      <div class="user-menu-heading"><strong id="user-name">Dein Profil</strong><button id="close-user-menu" class="subtle-icon-button" type="button" aria-label="Nutzermenü schließen">×</button></div>
+      <p class="user-menu-local">Lokal auf diesem Gerät</p>
+      <button id="change-user-name" class="wide-button" type="button">Namen ändern</button>
+      <label class="user-menu-toggle"><input id="show-note-editors" type="checkbox" role="switch" /><span>Letzten Bearbeiter auf Haftnotizen anzeigen</span></label>
+      <p class="user-menu-info">Dein Name und diese Einstellung werden in diesem Browser gespeichert.</p>
+      <nav class="user-menu-links" aria-label="Rechtliche Informationen">
+        <a href="./datenschutz.html" target="_blank" rel="noopener noreferrer">Datenschutz <span class="user-menu-link-hint">(neuer Tab)</span></a>
+        <a href="./nutzungsbedingungen.html" target="_blank" rel="noopener noreferrer">Nutzungsbedingungen <span class="user-menu-link-hint">(neuer Tab)</span></a>
+      </nav>
+    </aside>
+    <dialog id="profile-dialog" class="profile-dialog" aria-labelledby="profile-title" aria-describedby="profile-description">
+      <form id="profile-form">
+        <img src="./assets/denkbrett-icon.svg" alt="" width="48" height="48" />
+        <h2 id="profile-title">Willkommen bei Denkbrett</h2>
+        <p id="profile-description">Wie heißt du? Dein Profil bleibt in diesem Browser. Dein Name kann auf Haftnotizen erscheinen und wird dann mit dem jeweiligen Board exportiert oder geteilt.</p>
+        <label for="profile-name">Dein Name</label>
+        <input id="profile-name" name="name" type="text" autocomplete="name" maxlength="64" required autofocus />
+        <p id="profile-error" role="alert"></p>
+        <div class="profile-actions"><button id="profile-cancel" type="button" class="secondary-button" hidden>Abbrechen</button><button id="profile-submit" class="primary-button" type="submit">Loslegen</button></div>
+      </form>
+    </dialog>
+
+    <main class="app-shell">
+      <nav class="tool-rail panel" aria-label="Werkzeuge"><div class="tool-group">
+<button class="tool-button" data-tool="select" title="Auswählen (V)" aria-label="Auswählen (V)"><svg viewBox="0 0 24 24"><path d="m5 3 14 10-7 1-3 7Z"/></svg></button><div class="rail-separator"></div><button class="tool-button" id="library-button" data-panel="wireframes" title="Wireframebibliothek" aria-label="Wireframebibliothek" aria-expanded="false" aria-controls="library-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="2" width="12" height="20" rx="2"/><path d="M7 5h4M7 19h2"/><rect x="9" y="8" width="12" height="12" rx="1.5"/><path d="M9 11h12M12 14h6m-6 3h3"/></svg></button><button class="tool-button" data-tool="text" title="Text (T)" aria-label="Text (T)"><svg viewBox="0 0 24 24"><path d="M4 6V3h16v3M12 3v18M8 21h8"/></svg></button><button class="tool-button" data-tool="note" title="Haftnotizen (N)" aria-label="Haftnotizen (N)"><svg viewBox="0 0 24 24"><path d="M4 4h16v11l-5 5H4Z"/><path d="M15 20v-5h5"/></svg></button><button class="tool-button" id="shapes-button" title="Formen (S)" aria-label="Formen (S)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="10" height="10" rx="1"/><circle cx="16" cy="16" r="5"/></svg></button><button class="tool-button" data-tool="arrow" title="Pfeil (L)" aria-label="Pfeil (L)"><svg viewBox="0 0 24 24"><path d="M4 20 20 4M10 4h10v10"/></svg></button><button class="tool-button" data-panel="uml" title="UML-Editor" aria-label="UML-Editor"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="12" height="16" rx="1"/><path d="M3 8h12M3 13h12M15 16h6V7h-3m0-3v6"/></svg></button><button class="tool-button" data-panel="drawing" title="Zeichnen (P)" aria-label="Zeichnen (P)"><svg viewBox="0 0 24 24"><path d="m4 16 11-11 4 4L8 20l-5 1ZM13 7l4 4M4 16l4 4"/></svg></button><button class="tool-button" data-tool="frame" title="Frames (F)" aria-label="Frames (F)"><svg viewBox="0 0 24 24"><path d="M5 2v20M19 2v20M2 5h20M2 19h20"/></svg></button><button class="tool-button" data-panel="media" title="Dateien & Medien" aria-label="Dateien & Medien"><svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 13v8h16v-8"/></svg></button><button class="tool-button" data-panel="more" title="Weitere Werkzeuge" aria-label="Weitere Werkzeuge"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></div></nav>
+      <section class="workspace" id="workspace" aria-label="Whiteboard-Arbeitsfläche">
+        <svg id="canvas" class="canvas" tabindex="0" role="application" aria-label="Interaktive Whiteboard-Arbeitsfläche"></svg>
+        <aside class="context-menu" id="context-menu" aria-label="Objekt-Kontextmenü" hidden>
+          <div class="context-toolbar" role="toolbar" aria-label="Objekt formatieren">
+            <button class="context-tool-button uml-edit-trigger" type="button" data-edit-uml title="Im UML-Editor bearbeiten" aria-label="UML bearbeiten" hidden>UML</button>
+            <button class="context-tool-button" type="button" data-flyout="stroke" title="Strichbreite" aria-label="Strichbreite einstellen" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16" stroke-width="1"/><path d="M4 12h16" stroke-width="3"/><path d="M4 20h16" stroke-width="5"/></svg>
+            </button>
+            <button class="context-tool-button" type="button" data-flyout="color" title="Flächenfarbe" aria-label="Flächenfarbe öffnen">
+              <span class="context-color-chip" id="context-color-chip"></span>
+            </button>
+            <button class="context-tool-button" type="button" data-flyout="text" title="Textformatierung" aria-label="Textformatierung öffnen">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6V4h11v2M9.5 4v16M6.5 20h6M17 10v10m-3-10h6m-6 10h6" /></svg>
+            </button>
+            <button class="context-tool-button" type="button" data-group-selection title="Gruppieren (Strg/⌘ + G)" aria-label="Gruppieren" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 2"/><rect x="6" y="6" width="7" height="7"/><rect x="11" y="11" width="7" height="7"/></svg>
+            </button>
+            <button class="context-tool-button" type="button" data-ungroup-selection title="Entgruppieren (Strg/⌘ + Shift + G)" aria-label="Entgruppieren" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><path d="M14 3h7v7M21 3l-7 7M3 14v7h7m-7 0 7-7"/></svg>
+            </button>
+            <button class="context-tool-button" type="button" data-flyout="layers" title="Ebenenreihenfolge" aria-label="Ebenenreihenfolge öffnen">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5" /></svg>
+            </button>
+          </div>
+          <div class="context-flyout" id="context-flyout" hidden>
+            <div class="context-flyout-header"><strong id="context-flyout-title"></strong></div>
+            <div id="context-content" class="context-menu-content"></div>
+          </div>
+        </aside>
+        <div class="canvas-empty" id="canvas-empty" hidden>
+          <div class="empty-icon"><span></span><span></span><span></span></div>
+          <strong>Hier fängt eine gute Idee an.</strong>
+          <span>Ziehe ein Element auf die Fläche oder wähle links ein Werkzeug.</span>
+          <button class="text-action" id="empty-note-button">Ersten Klebezettel erstellen <span>↗</span></button>
+        </div>
+        <div class="marquee" id="marquee" hidden></div>
+        <svg id="minimap" class="minimap panel" viewBox="0 0 200 120" aria-label="Miniübersicht – klicken zum Navigieren" role="img"></svg>
+        <div class="zoom-controls panel">
+          <button id="minimap-toggle" title="Miniübersicht" aria-label="Miniübersicht">▧</button><button id="fit-button" title="Alle Inhalte anzeigen (1)" aria-label="Alle Inhalte anzeigen"><svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>
+          <button id="zoom-out" aria-label="Verkleinern" title="Verkleinern">−</button>
+          <button class="zoom-value" id="zoom-value" title="Ansicht zurücksetzen">100%</button>
+          <button id="zoom-in" aria-label="Vergrößern" title="Vergrößern">+</button><button id="fullscreen-button" title="Vollbild" aria-label="Vollbild"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button>
+        </div>
+      </section>
+
+      <aside class="feature-panel panel" id="feature-panel" hidden aria-label="Werkzeuge und Einstellungen"><div class="feature-head"><div><span class="eyebrow" id="feature-eyebrow">WERKZEUGE</span><h2 id="feature-title"></h2></div><button id="close-feature" aria-label="Seitenleiste schließen">×</button></div><div id="feature-content"></div></aside>
+      <aside class="library-drawer" id="library-drawer" aria-label="Wireframebibliothek" hidden>
+        <div class="drawer-header">
+          <div><h2>Wireframe<wbr>bibliothek</h2><small id="library-count"></small></div>
+          <button class="subtle-icon-button" id="close-library" title="Bibliothek schließen" aria-label="Bibliothek schließen">×</button>
+        </div>
+        <label class="search-field"><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg><input id="library-search" type="search" placeholder="Elemente suchen" autocomplete="off" /></label>
+        <div class="library-categories" id="library-categories"></div>
+        <div class="library-list" id="library-list"></div>
+        <div class="library-note"><span>✳</span> Baustein wählen, dann auf dem Canvas klicken oder aufziehen. Beschriftung per Doppelklick ändern.</div>
+      </aside>
+    </main>
+
+    <div class="popover" id="shape-popover" hidden>
+      <span class="popover-label">FORM HINZUFÜGEN</span>
+      <div class="shape-grid">
+        <button data-shape="rect"><span class="shape-icon shape-rect"></span>Rechteck</button>
+        <button data-shape="square"><span class="shape-icon shape-square"></span>Quadrat</button>
+        <button data-shape="ellipse"><span class="shape-icon shape-ellipse"></span>Oval</button>
+        <button data-shape="circle"><span class="shape-icon shape-circle"></span>Kreis</button>
+        <button data-shape="diamond"><span class="shape-icon shape-diamond">◇</span>Entscheidung</button><button data-shape="triangle"><span class="shape-icon">△</span>Dreieck</button><button data-shape="cylinder"><span class="shape-icon">▱</span>Datenbank</button>
+        <button data-shape="polygon"><span class="shape-icon shape-polygon">⬡</span>Vieleck</button>
+        <button data-note="landscape" data-action="add-note"><span class="shape-icon shape-note"></span>Notiz breit</button>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="modal-backdrop" hidden>
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-head"><div><span class="eyebrow">DEIN ARBEITSBEREICH</span><h2 id="modal-title">Boards</h2></div><button class="subtle-icon-button" id="close-modal" aria-label="Schließen">×</button></div>
+        <div class="modal-actions"><span class="modal-subtitle" id="board-count">0 Boards</span><div><button class="secondary-button" id="import-button"><svg viewBox="0 0 20 20"><path d="M10 13V4m-3 3 3-3 3 3M4 12v4h12v-4"/></svg>Importieren</button><button class="secondary-button" id="export-all-button"><svg viewBox="0 0 20 20"><path d="M10 3v9m-3-3 3 3 3-3M4 13v3h12v-3"/></svg>Alle exportieren</button><button class="primary-button compact" id="modal-new-board">+ Board</button></div></div>
+        <div id="board-list" class="board-list"></div>
+        <p class="modal-footnote"><span class="footnote-dot"></span> Lokale Boards und lokale Ansichten geteilter Boards liegen in der IndexedDB dieses Browsers.</p>
+      </section>
+    </div>
+    <dialog id="uml-dialog" class="uml-editor" aria-labelledby="uml-title">
+      <header class="uml-header">
+        <div class="uml-heading"><span class="uml-badge" aria-hidden="true">UML</span><h2 id="uml-title">UML-Editor</h2></div>
+        <label class="uml-name-field"><span>Diagrammname</span><input id="uml-name" aria-label="Diagrammname" maxlength="120" autocomplete="off" /></label>
+        <label class="uml-type-field"><span>Diagrammtyp</span><select id="uml-type" aria-label="Diagrammtyp"></select></label>
+        <button id="uml-close" class="uml-icon-button" type="button" aria-label="UML-Editor schließen">×</button>
+      </header>
+      <div class="uml-toolbar" role="toolbar" aria-label="UML-Werkzeuge">
+        <button class="uml-button" id="uml-undo" type="button" aria-label="UML rückgängig">↶</button><button class="uml-button" id="uml-redo" type="button" aria-label="UML wiederholen">↷</button>
+        <button class="uml-button" id="uml-connect" type="button" aria-pressed="false">Verbinden</button>
+        <button class="uml-button" id="uml-layout" type="button">Automatisch anordnen</button>
+        <button class="uml-button" id="uml-delete" type="button">Auswahl löschen</button>
+        <div class="uml-zoom" role="group" aria-label="UML-Ansicht"><button class="uml-button" id="uml-zoom-out" type="button" aria-label="UML verkleinern">−</button><span id="uml-zoom-value">100%</span><button class="uml-button" id="uml-zoom-in" type="button" aria-label="UML vergrößern">+</button><button class="uml-button" id="uml-fit" type="button" title="Diagramm einpassen">Einpassen</button></div>
+      </div>
+      <div class="uml-layout">
+        <aside class="uml-library" aria-label="UML-Bausteine"><h3>Bausteine</h3><div id="uml-palette"></div><h3>Verbindungen</h3><div id="uml-connection"></div></aside>
+        <div class="uml-canvas-wrap"><svg id="uml-canvas" tabindex="0" aria-label="UML-Zeichenfläche" role="application"></svg></div>
+        <aside class="uml-properties" id="uml-properties" aria-label="UML-Eigenschaften"></aside>
+      </div>
+      <footer class="uml-footer"><span id="uml-status" role="status" aria-live="polite"></span><div><button class="uml-button" id="uml-cancel" type="button">Abbrechen</button><button class="uml-button uml-primary" id="uml-save" type="button">Diagramm erstellen</button></div></footer>
+    </dialog>
+
+    <dialog id="content-dialog" class="content-dialog"><form method="dialog"><div class="dialog-head"><h2 id="content-title"></h2><button value="cancel" aria-label="Schließen">×</button></div><div id="content-fields"></div><div class="dialog-actions"><button value="cancel" class="secondary-button">Abbrechen</button><button value="save" class="primary-button">Übernehmen</button></div></form></dialog>
+    <div id="presentation-controls" class="panel presentation-controls" hidden><button id="previous-frame" aria-label="Vorheriger Frame">‹</button><span id="presentation-label"></span><button id="next-frame" aria-label="Nächster Frame">›</button><button id="stop-presentation">Beenden ×</button></div>
+    <input id="media-input" type="file" accept="image/*,.pdf,.txt,.md,.csv" multiple hidden />
+    <button id="new-board-button" hidden>Neues Board</button>
+    <input id="file-input" type="file" accept="application/json,.json" hidden />
+    <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+    <script src="./user-profile.js?v=palette-20261212-1"></script>
+    <script src="./uml-editor.js?v=shared-link-20261212-3"></script>
+    <script src="./wireframe-library.js?v=palette-20261212-1"></script>
+    <script src="./board-tools.js?v=groups-20261212-1"></script>
+    <script src="./google-drive.js?v=shared-link-20261212-3"></script>
+    <script src="./app.js?v=groups-20261212-1"></script>
+  </body>
+</html>
