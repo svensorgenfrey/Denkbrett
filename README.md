@@ -17,12 +17,21 @@ Der lokale Speicher gehört zum verwendeten Browserprofil und zum Speicherort be
 
 ## Funktionen
 
-- Zeichenfläche mit Zoom, Verschieben, optionalem Einrasten am Raster, Minikarte und Präsentationen anhand von Frames. Halte die Leertaste gedrückt und ziehe, um den Ausschnitt zu verschieben. Mit Umschalt-Klick oder einem Auswahlrechteck wählst du mehrere Objekte aus.
-- Haftnotizen, Text, Formen, Freihandzeichnungen, Marker, Linien und Pfeile. Verbindungen können an Objekten andocken und folgen deren Bewegung. Haftnotizen unterstützen Tags und die optionale Anzeige des letzten Bearbeiternamens.
+- Zeichenfläche mit Zoom, Verschieben, optionalem Einrasten am Raster und Präsentationen anhand von Frames. Halte die Leertaste gedrückt und ziehe, um den Ausschnitt zu verschieben. Mit Umschalt-Klick oder einem Auswahlrechteck wählst du mehrere Objekte aus.
+- Die **Miniübersicht** rechts unten lässt sich ein- und ausblenden. Sie zeigt die Boardinhalte und den aktuellen Ausschnitt. Ein Klick in die Karte verschiebt die Ansicht dorthin, ohne den Zoom zu ändern.
+- Haftnotizen, Text, Formen, Freihandzeichnungen, Marker, Linien und Pfeile. Verbindungen können an Objekten andocken und folgen deren Bewegung. Haftnotizen unterstützen Tags links unten und die optionale Anzeige des letzten Bearbeiternamens rechts oben. Beide Labels liegen über dem Inhalt und verändern weder dessen Position noch den verfügbaren Textbereich.
 - Objekte verschieben, skalieren, drehen, duplizieren, ausrichten und anordnen; Ebenen und Frame-Inhalte verwalten. Gruppen lassen sich als Einheit bewegen und in der Stapelreihenfolge ändern. Zum Bearbeiten einzelner Gruppeninhalte löst du die Gruppe auf.
 - Bearbeitbare Wireframe-Komponenten, Diagrammvorlagen und ein eigener UML-Editor für Klassen-, Anwendungsfall-, Sequenz-, Aktivitäts-, Zustands- und Komponentendiagramme.
 - Tabellen, Kanban-Boards, Aufgaben, Zeitpläne, Dokumente und Folien sowie Bilder, PDF-Anhänge und Web-/Videolinks. Dokumente und Folien sind Boardobjekte, keine Office-Dateien.
-- Mehrere Boards, automatisches lokales Speichern, Rückgängig/Wiederholen sowie JSON-Import und -Export einschließlich eingebundener Medien. Einzelne Mediendateien dürfen höchstens 8 MB groß sein.
+- Mehrere Boards, automatisches lokales Speichern, Rückgängig/Wiederholen sowie JSON-Import und -Export einschließlich eingebundener Medien. Einzelne Mediendateien dürfen höchstens 8 MB groß sein. Der Speicherstatus zeigt laufende Speichervorgänge, erfolgreiche Speicherung und Fehler an; auf sehr schmalen Bildschirmen als farbiger Punkt mit Tooltip.
+- Leere Boards zeigen eine kurze Starthilfe einschließlich **Leertaste + Ziehen**. Mit **Beispiel platzieren** fügst du ein Beispiel direkt in das leere Board ein; der Boardname bleibt erhalten. Die Starthilfe verschwindet beim ersten Objekt und erscheint wieder, wenn das Board vollständig geleert wird.
+- Links oben stehen **Denkbrett**, der aktuelle Boardname und ein ungefülltes Dreieck nach unten. Ein Klick auf Appname, Boardname oder Dreieck öffnet die Boardübersicht.
+- Im Boardmenü **…** bearbeitest du den Boardnamen per Klick auf den Titel. Das Punktraster lässt sich ausblenden; das Einrasten am Raster ist unabhängig davon einstellbar. Unter **Aktionen** kannst du ein leeres Board erstellen, die Tastenkürzel öffnen oder **Board als PNG speichern** wählen. Der Board-Export umfasst alle sichtbaren Inhalte auf weißem Hintergrund mit etwas Rand, einschließlich Objekten außerhalb von Frames.
+- Halte beim Zeichnen oder Skalieren eines Frames **Alt** gedrückt, um ein festes Seitenverhältnis von **16:9** zu verwenden.
+- Beim ersten Start wird automatisch ein Board namens **Beispielboard** angelegt.
+- Frames einschließlich ihrer sichtbaren Objekte lokal als PNG speichern: Frame auswählen und im schwebenden Objektmenü **Frame als PNG speichern** wählen. Der Export enthält den Frame-Ausschnitt einschließlich untergeordneter Frames, Gruppen und eingebundener Bilder, ohne Raster oder Auswahlmarkierungen. Zoom und Bildschirmauflösung verändern den Export nicht.
+
+Der PNG-Export öffnet direkt den nativen Speicherdialog, sofern der Browser die dafür nötige Schnittstelle unterstützt. Dessen Fenstertitel wird vom Browser vorgegeben; „Frame als PNG speichern“ beziehungsweise „Board als PNG speichern“ erscheint als Dateitypbezeichnung. In anderen Browsern wird die PNG-Datei über die übliche Downloadfunktion gespeichert; ob dabei ein Speicherdialog erscheint, hängt von den Browsereinstellungen ab. Zusätzliche Exportdialoge gibt es nicht. Sehr große Exporte werden automatisch auf eine browsergeeignete Bildgröße verkleinert.
 
 ## Sequenziell zusammenarbeiten
 

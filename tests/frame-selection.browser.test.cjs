@@ -164,3 +164,39 @@ test('shrinking only the frame preserves object geometry and releases contents n
   await drag({ x: 216, y: 216 }, { x: 456, y: 552 });
   assert.ok(!(await state()).selection.includes('inner'));
 });
+
+test('holding Alt draws a 16:9 frame in every direction and keeps it through undo/redo', async () => {
+  for (const snap of [false, true]) for (const [dx, dy] of [[288, 96], [-288, 96], [144, -216], [-144, -216]]) {
+    await page.evaluate(snap => {
+      const a = testAPI; a.state.board = a.newBoard('16:9'); a.state.boards = [a.state.board]; a.state.board.settings.snap = snap;
+      a.state.view = { x: 0, y: 0, zoom: 1 }; a.state.selection = []; a.state.undo = []; a.state.redo = [];
+      a.setTool('frame'); a.render();
+    }, snap);
+    await page.keyboard.down('Alt');
+    try { await page.mouse.move(600, 400); await page.mouse.down(); await page.mouse.move(600 + dx, 400 + dy, { steps: 6 }); await page.mouse.up(); }
+    finally { await page.keyboard.up('Alt'); }
+    const frame = (await state()).elements[0]; close(frame.w / frame.h, 16 / 9);
+    assert.equal(await page.locator('.inline-editor').count(), 0);
+    await page.locator('#undo-button').click(); assert.equal((await state()).elements.length, 0);
+    await page.locator('#redo-button').click(); close((await state()).elements[0].w / (await state()).elements[0].h, 16 / 9);
+  }
+});
+
+test('Alt constrains single-frame resize handles to 16:9 without moving their contents', async () => {
+  for (const handle of ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']) {
+    await fixture(.8);
+    await page.evaluate(() => { testAPI.state.selection = ['frame']; testAPI.render(); });
+    const before = await state(), box = await page.locator(`#selection-ui [data-handle="${handle}"]`).boundingBox();
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await page.keyboard.down('Alt');
+    try { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + (handle.includes('w') ? -60 : 60), y + (handle.includes('n') ? -40 : 40), { steps: 6 }); await page.mouse.up(); }
+    finally { await page.keyboard.up('Alt'); }
+    const after = await state(), frame = after.elements[0]; close(frame.w / frame.h, 16 / 9, handle);
+    for (const original of before.elements.slice(1)) {
+      const current = after.elements.find(item => item.id === original.id);
+      for (const key of ['x', 'y', 'w', 'h']) assert.equal(current[key], original[key], `${handle}/${original.id}/${key}`);
+    }
+    await page.locator('#undo-button').click(); assert.deepEqual((await state()).elements, before.elements);
+    await page.locator('#redo-button').click(); close((await state()).elements[0].w / (await state()).elements[0].h, 16 / 9);
+  }
+});

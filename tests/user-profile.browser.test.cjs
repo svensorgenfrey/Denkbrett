@@ -64,14 +64,15 @@ test('first use requires a nonempty name, saves it locally and does not ask agai
   await menu(); assert.equal(await page.locator('#user-name').textContent(), 'Anna Muster');
 });
 
-test('the user toggle displays note editors in #333 at the bottom right and persists separately from board history', async () => {
+test('the user toggle displays note editors in #333 at the top right without shifting content and persists separately from board history', async () => {
   await name(); await freshBoard(); await createNote();
   assert.equal((await note()).lastEditedBy, 'Anna Muster'); assert.equal(await page.locator('.note-editor').count(), 0);
+  const bodyBefore = await page.locator('.board-element .object-label').boundingBox();
   const history = await page.evaluate(() => testAPI.state.undo.length); await toggle(true);
   assert.equal(await badge(), 'Anna Muster'); assert.equal(await page.evaluate(() => testAPI.state.undo.length), history);
   const layout = await page.locator('.note-editor').evaluate(n => ({ fill: n.getAttribute('fill'), anchor: n.getAttribute('text-anchor'), x: +n.getAttribute('x'), y: +n.getAttribute('y'), rect: n.getBoundingClientRect().toJSON() }));
-  const data = await note(); assert.equal(layout.fill, '#333'); assert.equal(layout.anchor, 'end'); assert.ok(layout.x >= data.w - 10); assert.ok(layout.y >= data.h - 10);
-  const body = await page.locator('.board-element .object-label').boundingBox(); assert.ok(body.y + body.height < layout.rect.y, 'Body text must leave room for the editor footer');
+  const data = await note(); assert.equal(layout.fill, '#333'); assert.equal(layout.anchor, 'end'); assert.ok(layout.x >= data.w - 10); assert.ok(layout.y < data.h * .2);
+  const body = await page.locator('.board-element .object-label').boundingBox(); assert.deepEqual(body, bodyBefore, 'Attribution must not shift the note content');
   await page.evaluate(async () => { testAPI.state.board.view = { ...testAPI.state.view }; await testAPI.saveNow(); });
   await page.reload(); await page.waitForFunction(() => window.testAPI?.state.user.ready);
   assert.equal(await badge(), 'Anna Muster'); await toggle(false); assert.equal(await page.locator('.note-editor').count(), 0);
@@ -132,4 +133,30 @@ test('the user menu stays accessible on small screens and long names remain insi
   const rootBox = await page.locator('.board-element').boundingBox(), labelBox = await page.locator('.note-editor').boundingBox();
   assert.ok(labelBox.x >= rootBox.x - 1); assert.ok(labelBox.x + labelBox.width <= rootBox.x + rootBox.width + 1); assert.match(await badge(), /…$/);
   await menu(); await page.keyboard.press('Escape'); assert.equal(await page.locator('#user-menu').isVisible(), false);
+});
+
+
+test('author and tag overlays preserve text positions and the full inline editor height in both note formats', async () => {
+  await name(); await freshBoard(); await createNote('Mehrzeilige\nIdee');
+  for (const type of ['note-square', 'note']) for (const alignY of ['top', 'middle', 'bottom']) {
+    await page.evaluate(({type, alignY}) => {
+      const a = testAPI, item = a.state.board.elements[0];
+      Object.assign(item, { type, w: type === 'note' ? 320 : 192, h: type === 'note' ? 180 : 192, alignY });
+      delete item.tag; a.state.user.showNoteEditors = false; a.render();
+    }, {type, alignY});
+    const body = await page.locator('.board-element .object-label').innerHTML();
+    for (const withLabels of [true, false]) {
+      await page.evaluate(withLabels => {
+        const a = testAPI, item = a.state.board.elements[0]; a.state.user.showNoteEditors = withLabels;
+        if (withLabels) item.tag = { id: 'overlay', label: 'Idee', color: '#9370db' }; else delete item.tag;
+        a.render();
+      }, withLabels);
+      assert.equal(await page.locator('.board-element .object-label').innerHTML(), body, `${type}/${alignY}`);
+      await page.evaluate(() => testAPI.beginTextEdit(testAPI.state.board.elements[0]));
+      const editor = await page.locator('.inline-editor').evaluate(node => ({ height: parseFloat(node.style.height), top: parseFloat(node.style.top) }));
+      const value = await page.evaluate(() => ({ h: testAPI.state.board.elements[0].h, zoom: testAPI.state.view.zoom }));
+      assert.equal(editor.height, value.h * value.zoom);
+      await page.evaluate(() => testAPI.finishTextEdit(false));
+    }
+  }
 });
