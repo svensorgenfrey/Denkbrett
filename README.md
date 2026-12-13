@@ -93,3 +93,7 @@ node --test tests/*.browser.test.cjs
 ```
 
 Die Prüfungen für den lokalen Betrieb decken das direkte Öffnen per `file://`, statisches Hosting in einem Unterverzeichnis, Speichern und Neuladen, JSON-Import und -Export sowie die Übernahme bisheriger Drive-Boards als lokale Boards ab. Dabei wird auch geprüft, dass ausschließlich statische Anwendungsdateien geladen und keine Backend-Anfragen gesendet werden.
+
+## Lizenz
+
+Dieses Projekt steht unter der [MIT-Lizenz](LICENSE). Copyright (c) 2026 Sven Sorgenfrey.
