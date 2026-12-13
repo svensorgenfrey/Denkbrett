@@ -46,7 +46,7 @@ function createDenkbrettUserProfile(api) {
     let shown = fullName;
     while (width(shown) > available && letters.length) { letters.pop(); shown = `${letters.join('')}…`; }
     if (width(shown) > available) shown = '';
-    const badge = svg('text', { class: 'note-editor', x: w - padding, y: h - padding - (item.tag ? 22 : 0), fill: '#333', 'font-size': fontSize,
+    const badge = svg('text', { class: 'note-editor', x: w - padding, y: padding + fontSize, fill: '#333', 'font-size': fontSize,
       'font-family': 'Segoe UI, Arial, sans-serif', 'font-weight': 400, 'font-style': 'normal', 'text-anchor': 'end', 'pointer-events': 'none' });
     const title = svg('title'); title.textContent = `Zuletzt bearbeitet von ${fullName}`;
     badge.textContent = shown; badge.append(title); parent.append(badge);
@@ -54,7 +54,6 @@ function createDenkbrettUserProfile(api) {
   function refreshBadges() {
     if (state.user.showNoteEditors) api.renderCanvasOnly();
   }
-  const textHeight = item => isNote(item) ? Math.max(1, item.h - (state.user.showNoteEditors ? Math.min(24, item.h * .2) : 0) - (item.tag ? 24 : 0)) : item.h;
   function updateMenu() {
     $('#user-name').textContent = state.user.name || 'Dein Profil';
     const initials = state.user.name.split(' ').filter(Boolean).slice(0, 2).map(part => Array.from(part)[0]).join('').toLocaleUpperCase('de');
@@ -120,5 +119,5 @@ function createDenkbrettUserProfile(api) {
       if (event.key === 'Escape' && !$('#user-menu').hidden) { event.preventDefault(); event.stopPropagation(); closeMenu(); $('#privacy-button').focus(); }
     }, true);
   }
-  return { setup, load, resetTracking, prepareChanges, trackChanges, drawBadge, refreshBadges, textHeight, normalizeName };
+  return { setup, load, resetTracking, prepareChanges, trackChanges, drawBadge, refreshBadges, normalizeName };
 }

@@ -225,7 +225,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 @media (max-width: 920px) {
   .topbar { padding: 0 13px; gap: 12px; }
   .brand { min-width: 95px; }
-  .save-state { display: none; }
   .top-divider-actions { display: none; }
 }
 @media (max-width: 700px) {

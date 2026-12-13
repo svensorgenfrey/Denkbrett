@@ -38,6 +38,7 @@
     contextFlyoutAnchor: null,
     contextSelectionKey: ''
   };
+  let pngExportPending = false;
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -190,7 +191,7 @@
         await dbRequest('boards', 'readwrite', store => store.put(board));
       }
       if (!state.boards.length) {
-        const first = newBoard('Produktstrategie');
+        const first = newBoard('Beispielboard');
         features.seed(first);
         state.boards = [first];
         await dbRequest('boards', 'readwrite', store => store.put(first));
@@ -202,7 +203,6 @@
       loadBoard(selected.id, false);
       if (selected.demoFit) { delete selected.demoFit; fitContent(); }
       features.focusLink();
-      $('#save-label').textContent = 'Gespeichert';
     } catch (error) {
       setSaveStatus('error', 'Speicher nicht verfügbar');
       toast(error.message || 'IndexedDB ist nicht verfügbar.', 'error');
@@ -251,6 +251,7 @@
     dom.saveState.classList.toggle('saving', status === 'saving');
     dom.saveState.classList.toggle('error', status === 'error');
     dom.saveLabel.textContent = label;
+    dom.saveState.title = label;
   }
   function markChanged() {
     if (!state.board) return;
@@ -422,7 +423,7 @@
     } else {
       const radius = item.type === 'note' || item.type === 'note-square' ? 4 : item.type === 'roundRect' ? (Number(item.radius) || 7) : 0;
       wrapper.append(svg('rect', { x: 0, y: 0, width: w, height: h, rx: radius, fill, stroke, 'stroke-width': item.strokeWidth || 1.5 }));
-      if (item.text) addText(wrapper, { ...item, fill: item.textColor || '#434b52' }, w, userProfile.textHeight(item), nested ? 'wireframe-label' : 'object-label');
+      if (item.text) addText(wrapper, { ...item, fill: item.textColor || '#434b52' }, w, h, nested ? 'wireframe-label' : 'object-label');
     }
     userProfile.drawBadge(wrapper, item);
     features.decorate(wrapper, item);
@@ -607,7 +608,7 @@
       }
       if (gesture.moved) {
         const item = state.board.elements.find(entry => entry.id === gesture.itemId);
-        if (item) resizeItem(item, gesture.initial, gesture.handle, dx, dy);
+        if (item) resizeItem(item, gesture.initial, gesture.handle, dx, dy, event.altKey);
         render();
       }
     } else if (gesture.type === 'marquee') {
@@ -624,14 +625,14 @@
     }
     event.preventDefault();
   }
-  function resizeItem(item, start, handle, dx, dy) {
+  function resizeItem(item, start, handle, dx, dy, altKey = false) {
     if (item.type === 'group') return;
     let x = start.x, y = start.y, w = start.w, h = start.h;
     if (handle.includes('e')) w = Math.max(24, start.w + dx);
     if (handle.includes('s')) h = Math.max(24, start.h + dy);
     if (handle.includes('w')) { w = Math.max(24, start.w - dx); x = start.x + start.w - w; }
     if (handle.includes('n')) { h = Math.max(24, start.h - dy); y = start.y + start.h - h; }
-    const ratio = features.fixedAspect(start);
+    const ratio = altKey && start.type === 'frame' ? 16 / 9 : features.fixedAspect(start);
     if (ratio) {
       const formatHandle = ['note-square', 'note'].includes(start.type) && (handle === 'e' || handle === 'w');
       if (formatHandle) {
@@ -960,6 +961,10 @@
     const umlButton = $('[data-edit-uml]', dom.contextMenu);
     umlButton.hidden = selected.length !== 1 || !selected[0].uml;
     umlButton.disabled = selected.length === 1 && features.locked(selected[0]);
+    const exportButton = $('[data-export-frame]', dom.contextMenu);
+    exportButton.hidden = selected.length !== 1 || selected[0].type !== 'frame';
+    exportButton.disabled = pngExportPending;
+    $$('[data-export-board]').forEach(button => button.disabled = pngExportPending);
     if (['size', 'style', 'more'].includes(state.contextFlyout)) state.contextFlyout = null;
     if (state.contextFlyout === 'tags' && !noteSelection) state.contextFlyout = null;
     if (arrowSelection && !arrowFlyouts.includes(state.contextFlyout) || !arrowSelection && state.contextFlyout === 'stroke') state.contextFlyout = null;
@@ -1229,6 +1234,7 @@
     positionContextFlyout(viewport, object, obstacles);
   }
   function renderCanvasOnly() {
+    dom.canvasEmpty.hidden = state.board.elements.length > 0;
     features.normalizeBoardTags(state.board);
     features.fitContentHeights(state.board.elements);
     const world = $('#world', dom.canvas);
@@ -1262,7 +1268,7 @@
     const isGroup = item.type === 'group';
     const fontSize = clamp(editing.fontSize || Number(item.fontSize) || (isGroup ? 11 : item.type === 'button' ? 10 : 14), 7, 56);
     const bandHeight = Math.max(22, fontSize * 1.6 + 8);
-    const region = editing.region || { x: 0, y: isGroup ? -bandHeight - 6 : 0, w: item.w, h: isGroup ? bandHeight : userProfile.textHeight(item) };
+    const region = editing.region || { x: 0, y: isGroup ? -bandHeight - 6 : 0, w: item.w, h: isGroup ? bandHeight : item.h };
     const editor = editing.container;
     editor.style.left = `${state.view.x + (item.x + region.x) * zoom}px`;
     editor.style.top = `${state.view.y + (item.y + region.y) * zoom}px`;
@@ -1454,8 +1460,8 @@
       }); dom.libraryList.append(buttonNode);
     }
   }
-  function openBoards() { dom.boardModal.hidden = false; renderBoardList(); }
-  function closeBoards() { dom.boardModal.hidden = true; }
+  function openBoards() { dom.boardModal.hidden = false; $$('[data-board-menu]').forEach(trigger => trigger.setAttribute('aria-expanded', 'true')); renderBoardList(); }
+  function closeBoards() { dom.boardModal.hidden = true; $$('[data-board-menu]').forEach(trigger => trigger.setAttribute('aria-expanded', 'false')); }
   function renderBoardList() {
     dom.boardCount.textContent = `${state.boards.length} ${state.boards.length === 1 ? 'Board' : 'Boards'}`;
     dom.boardList.replaceChildren();
@@ -1481,15 +1487,17 @@
     if (date.toDateString() === now.toDateString()) return `heute, ${new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' }).format(date)}`;
     return new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short', year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined }).format(date);
   }
-  async function createExampleBoard() {
-    const board = newBoard('Produktstrategie');
-    features.seed(board);
-    delete board.demoFit;
-    state.boards.push(board);
-    await saveBoardDirect(board);
-    loadBoard(board.id);
-    fitContent();
-    closeBoards();
+  function placeExample() {
+    if (!state.board || state.board.elements.length) return;
+    pushHistory();
+    features.seed(state.board);
+    delete state.board.demoFit;
+    let layer = state.board.layers.find(item => item.id === 'default');
+    if (!layer) { layer = { id: 'default', name: 'Inhalte' }; state.board.layers.push(layer); }
+    layer.visible = true; layer.locked = false;
+    features.initializeFrameMembership();
+    state.selection = [];
+    setTool('select'); fitContent(); dom.canvas.focus();
   }
   async function createBoard() {
     const enteredName = window.prompt('Name des neuen Boards:', '');
@@ -1544,6 +1552,108 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   function filenamePart(value) { return String(value).trim().toLowerCase().replace(/[^a-z0-9äöüß]+/gi, '-').replace(/^-|-$/g, '') || 'board'; }
+  function pngSource(items, frame = null) {
+    const root = svg('svg', { width: 1, height: 1, 'font-family': getComputedStyle(dom.canvas).fontFamily });
+    const world = svg('g'); root.append(world);
+    if (frame) world.setAttribute('transform', `translate(${frame.w / 2} ${frame.h / 2}) rotate(${-(Number(frame.rotation) || 0)}) translate(${-frame.x - frame.w / 2} ${-frame.y - frame.h / 2})`);
+    const rendered = new Map($$('.board-element', dom.canvas).map(node => [node.dataset.elementId, node]));
+    // Use the board renderer and its stacking order, without grid, selection or UI.
+    for (const item of [...items.filter(item => item.type === 'frame'), ...items.filter(item => item.type !== 'frame')]) {
+      const wrapper = drawElement(world, item), source = rendered.get(item.id);
+      if (!wrapper || !source) continue;
+      wrapper.style.filter = getComputedStyle(source).filter;
+      const labels = $$('.connection-label', wrapper);
+      $$('.connection-label', source).forEach((label, index) => {
+        if (!labels[index]) return;
+        const style = getComputedStyle(label);
+        for (const property of ['paint-order', 'stroke', 'stroke-width', 'stroke-linejoin']) labels[index].style.setProperty(property, style.getPropertyValue(property));
+      });
+    }
+    let x = 0, y = 0, w = Number(frame?.w), h = Number(frame?.h);
+    if (!frame) {
+      // Measure actual SVG content, including frame titles, captions and rotations.
+      // Attachment is needed for reliable text metrics; the board stays untouched.
+      root.style.cssText = 'position:fixed;left:-100000px;top:0;visibility:hidden;pointer-events:none';
+      document.body.append(root);
+      let box;
+      try { box = world.getBBox(); } finally { root.remove(); root.removeAttribute('style'); }
+      if (world.childElementCount) {
+        let stroke = 0;
+        const visit = entries => { for (const item of entries) { stroke = Math.max(stroke, Number(item.strokeWidth) || 0); if (item.children) visit(item.children); } };
+        visit(items);
+        const padding = Math.max(24, stroke * 4);
+        x = Math.floor(box.x - padding); y = Math.floor(box.y - padding);
+        w = Math.ceil(box.x + box.width + padding) - x; h = Math.ceil(box.y + box.height + padding) - y;
+      } else { w = 800; h = 600; }
+      root.insertBefore(svg('rect', { x, y, width: w, height: h, fill: '#ffffff' }), world);
+    }
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) throw new Error('Der Exportbereich hat keine gültige Größe.');
+    // Keep large exports within browser canvas limits without changing the crop.
+    const scale = Math.min(1, 8192 / w, 8192 / h, Math.sqrt(16777216 / (w * h)));
+    const width = Math.max(1, Math.round(w * scale)), height = Math.max(1, Math.round(h * scale));
+    root.setAttribute('width', width); root.setAttribute('height', height); root.setAttribute('viewBox', `${x} ${y} ${w} ${h}`);
+    return { source: new XMLSerializer().serializeToString(root), width, height };
+  }
+  function framePngSource(frame) { return pngSource(features.movementMembers([frame]), frame); }
+  function boardPngSource() { return pngSource(state.board.elements.filter(features.visible)); }
+  async function pngBlob(snapshot) {
+    const url = URL.createObjectURL(new Blob([snapshot.source], { type: 'image/svg+xml;charset=utf-8' }));
+    try {
+      const image = new Image();
+      await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = () => reject(new Error('Der Inhalt konnte nicht als Bild gerendert werden.'));
+        image.src = url;
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = snapshot.width; canvas.height = snapshot.height;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('PNG-Export wird von diesem Browser nicht unterstützt.');
+      context.drawImage(image, 0, 0);
+      return await new Promise((resolve, reject) => canvas.toBlob(blob => {
+        if (blob) resolve(blob);
+        else reject(new Error('Die PNG-Datei konnte nicht erstellt werden.'));
+      }, 'image/png'));
+    } finally { URL.revokeObjectURL(url); }
+  }
+  async function exportPng({ filename, label, pickerId, source }) {
+    if (pngExportPending) return;
+    pngExportPending = true;
+    const buttons = () => $$('[data-export-frame], [data-export-board]');
+    buttons().forEach(button => button.disabled = true);
+    let writable;
+    try {
+      if (state.editing) finishTextEdit(true);
+      // Open the native picker during the click's user activation, before rendering.
+      // The browser controls its window title; the API exposes a file-type label.
+      const handle = typeof window.showSaveFilePicker === 'function' ? await window.showSaveFilePicker({
+        id: pickerId, suggestedName: filename, startIn: 'pictures', excludeAcceptAllOption: true,
+        types: [{ description: label, accept: { 'image/png': ['.png'] } }]
+      }) : null;
+      const blob = await pngBlob(source());
+      if (handle) {
+        writable = await handle.createWritable(); await writable.write(blob); await writable.close(); writable = null;
+      } else {
+        // Browsers without a native save picker use their standard download flow.
+        const url = URL.createObjectURL(blob), link = element('a');
+        link.href = url; link.download = filename; document.body.append(link); link.click(); link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      }
+    } catch (error) {
+      if (writable) { try { await writable.abort(); } catch {} }
+      if (error.name !== 'AbortError') toast(`PNG-Export fehlgeschlagen: ${error.message || 'Unbekannter Fehler'}`, 'error');
+    } finally {
+      pngExportPending = false; buttons().forEach(button => button.disabled = false); renderSelectionMenu();
+    }
+  }
+  function exportFramePng(frame) {
+    if (frame?.type !== 'frame') return;
+    return exportPng({ filename: `${filenamePart(frame.text || 'Frame')}.png`, label: 'Frame als PNG speichern', pickerId: 'denkbrett-frame-png', source: () => framePngSource(frame) });
+  }
+  function exportBoardPng() {
+    if (!state.board) return;
+    return exportPng({ filename: `${filenamePart(state.board.name)}.png`, label: 'Board als PNG speichern', pickerId: 'denkbrett-board-png', source: boardPngSource });
+  }
   function portableBoard(board) { const result = clone(board); delete result.drive; return result; }
   function exportBoard(board = state.board) {
     const payload = { format: EXPORT_FORMAT, version: EXPORT_VERSION, exportedAt: new Date().toISOString(), boards: [portableBoard(board)] };
@@ -1745,7 +1855,8 @@
   });
   document.addEventListener('pointerdown', finishTextEditOutside, true);
 
-  $('#board-trigger').addEventListener('click', openBoards);
+  $$('[data-board-menu]').forEach(trigger => trigger.addEventListener('click', event => { event.preventDefault(); openBoards(); }));
+  $('#board-trigger').addEventListener('keydown', event => { if (event.code === 'Space') event.stopPropagation(); });
   $('#new-board-button').addEventListener('click', createBoard);
   $('#modal-new-board').addEventListener('click', createBoard);
   $('#close-modal').addEventListener('click', closeBoards);
@@ -1761,6 +1872,7 @@
   $('#zoom-out').addEventListener('click', () => zoomCenter(1 / 1.15));
   $('#zoom-value').addEventListener('click', () => { state.view.zoom = 1; resetViewOrigin(); render(); markChanged(); });
   $('#empty-note-button').addEventListener('click', () => setTool('note'));
+  $('#empty-example-button').addEventListener('click', placeExample);
   $('#close-library').addEventListener('click', () => { dom.library.hidden = true; $('#library-button').setAttribute('aria-expanded', 'false'); $('#library-button').classList.remove('active'); renderSelectionMenu(); });
   $('#shapes-button').addEventListener('click', event => { dom.shapePopover.hidden = !dom.shapePopover.hidden; const rect = event.currentTarget.getBoundingClientRect(); dom.shapePopover.style.top = `${rect.top}px`; });
   $('#shape-popover').addEventListener('click', event => {
@@ -1772,6 +1884,11 @@
   $$('.tool-button[data-action="add-note"]').forEach(buttonNode => buttonNode.addEventListener('click', () => setTool(buttonNode.dataset.note === 'landscape' ? 'note-wide' : 'note')));
   $$('.tool-button[data-tool]').forEach(buttonNode => buttonNode.addEventListener('click', () => setTool(buttonNode.dataset.tool)));
   dom.contextMenu.addEventListener('click', event => {
+    if (event.target.closest?.('[data-export-frame]')) {
+      const frame = state.selection.length === 1 && state.board.elements.find(item => item.id === state.selection[0] && item.type === 'frame');
+      if (frame) exportFramePng(frame);
+      return;
+    }
     if (event.target.closest?.('[data-group-selection]')) { groupSelected(); return; }
     if (event.target.closest?.('[data-ungroup-selection]')) { ungroupSelected(); return; }
     if (event.target.closest?.('[data-edit-uml]')) { const item = state.board.elements.find(item => state.selection.includes(item.id) && item.uml); if (item) uml.open(item); return; }
@@ -1780,7 +1897,6 @@
     state.contextFlyout = state.contextFlyout === button.dataset.flyout ? null : button.dataset.flyout;
     renderSelectionMenu();
   });
-  $('.brand').addEventListener('click', event => { event.preventDefault(); openBoards(); });
   $('#export-button').addEventListener('contextmenu', event => { event.preventDefault(); exportAll(); });
 
   const userProfile = createDenkbrettUserProfile({ state, dom, $, $$, svg, render, renderCanvasOnly, getSetting, setSetting, toast, finishTextEdit });
@@ -1788,7 +1904,7 @@
   const uml = createDenkbrettUml({ state, dom, $, $$, id, clone, clamp, svg, element, pushHistory, markChanged, render, finishTextEdit, toast,
     activeLayer: () => features.activeLayer(), isLocked: item => features.locked(item) });
   const wireframes = createDenkbrettWireframes({ state, dom, $, $$, svg, addText, clone, id, beginTextEdit, element, createColorPalette });
-  const features = createCanvasBoardTools({ colors: COLORS, createColorPalette, state, dom, uml, wireframes, setupLibrary, gridUnit: GRID_SIZE, $, $$, id, clone, clamp, svg, element, drawElement, addText, pushHistory, markChanged, render, renderSelectionMenu, setTool, setSelection, updateSelected, worldPoint, screenPoint, zoomAt, fitContent, beginTextEdit, finishTextEdit, duplicateSelected, deleteSelected, groupSelected, ungroupSelected, reorder, toast, templates, addTemplate, openBoards, createBoard, createExampleBoard, loadBoard, renameBoard, exportBoard, saveNow, updateHistoryButtons });
+  const features = createCanvasBoardTools({ colors: COLORS, createColorPalette, state, dom, uml, wireframes, setupLibrary, gridUnit: GRID_SIZE, $, $$, id, clone, clamp, svg, element, drawElement, addText, pushHistory, markChanged, render, renderSelectionMenu, setTool, setSelection, updateSelected, worldPoint, screenPoint, zoomAt, fitContent, beginTextEdit, finishTextEdit, duplicateSelected, deleteSelected, groupSelected, ungroupSelected, reorder, toast, templates, addTemplate, openBoards, createBoard, loadBoard, renameBoard, exportBoard, exportBoardPng, saveNow, updateHistoryButtons });
   uml.setup();
   features.setup();
   init();

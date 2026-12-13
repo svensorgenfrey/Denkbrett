@@ -9,24 +9,24 @@
     <meta name="description" content="Dein Canvas für Ideen, Diagramme und gemeinsame Pläne." />
     <title>Denkbrett</title>
     <link rel="icon" type="image/svg+xml" href="./assets/denkbrett-icon.svg" />
-    <link rel="stylesheet" href="./styles.css?v=local-20261213-1" />
-    <link rel="stylesheet" href="./canvasboard.css?v=local-20261213-1" />
+    <link rel="stylesheet" href="./styles.css?v=save-status-20261213-1" />
+    <link rel="stylesheet" href="./canvasboard.css?v=save-status-20261213-1" />
   </head>
   <body>
     <header class="topbar">
       <div class="board-header panel">
-        <a class="brand" href="#" aria-label="Denkbrett – Boardübersicht"><img class="canvas-logo" src="./assets/denkbrett-icon.svg" alt="" width="38" height="38" /><span class="brand-name">Denk<span>brett</span></span></a>
+        <a class="brand" href="#" data-board-menu aria-label="Denkbrett – Boardübersicht" aria-haspopup="dialog" aria-controls="modal-backdrop" aria-expanded="false"><img class="canvas-logo" src="./assets/denkbrett-icon.svg" alt="" width="38" height="38" /><span class="brand-name">Denk<span>brett</span></span></a>
         <div class="top-divider"></div>
-        <button class="board-trigger" id="board-trigger" title="Boards öffnen"><span class="board-trigger-copy"><strong id="board-title">Produktstrategie</strong><small><span id="board-scope">Persönlicher Arbeitsbereich</span> <span>⌄</span></small></span></button>
+        <button class="board-trigger" id="board-trigger" type="button" data-board-menu title="Boards öffnen" aria-haspopup="dialog" aria-controls="modal-backdrop" aria-expanded="false"><span class="board-trigger-copy"><strong id="board-title">Beispielboard</strong><svg class="board-menu-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-7 9Z"/></svg></span></button>
         <button class="header-menu" id="board-options" title="Board-Einstellungen" aria-label="Board-Einstellungen">•••</button>
       </div>
       <div class="header-actions panel">
         <div class="history-controls" role="group" aria-label="Bearbeitungsschritte">
           <button id="undo-button" title="Rückgängig (Strg/⌘+Z)" aria-label="Rückgängig">↶</button><button id="redo-button" title="Wiederholen (Strg/⌘+Umschalt+Z)" aria-label="Wiederholen">↷</button>
         </div>
-        <div class="save-state" id="save-state"><span class="save-dot"></span><span id="save-label">Gespeichert</span></div>
+        <div class="save-state" id="save-state" role="status" aria-live="polite" aria-atomic="true" title="Gespeichert"><span class="save-dot" aria-hidden="true"></span><span id="save-label">Gespeichert</span></div>
         <button class="top-button" id="present-button"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="m9 21 3-4 3 4M10 8l5 3-5 3Z"/></svg><span>Präsentieren</span></button>
-        <button class="top-button primary-button" id="export-button"><svg viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg><span>Exportieren</span></button>
+        <button class="top-button primary-button" id="export-button" aria-label="Board exportieren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg><span>Exportieren</span></button>
         <button class="avatar" id="privacy-button" title="Nutzermenü" aria-label="Nutzermenü" aria-expanded="false" aria-controls="user-menu">Du</button>
       </div>
     </header>
@@ -58,6 +58,9 @@
         <aside class="context-menu" id="context-menu" aria-label="Objekt-Kontextmenü" hidden>
           <div class="context-toolbar" role="toolbar" aria-label="Objekt formatieren">
             <button class="context-tool-button uml-edit-trigger" type="button" data-edit-uml title="Im UML-Editor bearbeiten" aria-label="UML bearbeiten" hidden>UML</button>
+            <button class="context-tool-button" type="button" data-export-frame title="Frame als PNG speichern" aria-label="Frame als PNG speichern" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>
+            </button>
             <button class="context-tool-button" type="button" data-flyout="stroke" title="Strichbreite" aria-label="Strichbreite einstellen" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16" stroke-width="1"/><path d="M4 12h16" stroke-width="3"/><path d="M4 20h16" stroke-width="5"/></svg>
             </button>
@@ -84,14 +87,18 @@
         </aside>
         <div class="canvas-empty" id="canvas-empty" hidden>
           <div class="empty-icon"><span></span><span></span><span></span></div>
-          <strong>Hier fängt eine gute Idee an.</strong>
-          <span>Ziehe ein Element auf die Fläche oder wähle links ein Werkzeug.</span>
-          <button class="text-action" id="empty-note-button">Ersten Klebezettel erstellen <span>↗</span></button>
+          <strong>Platz für deine Ideen.</strong>
+          <span>Links Werkzeug wählen, dann zeichnen.</span>
+          <span>Leertaste + Ziehen: Ansicht verschieben.</span>
+          <div class="empty-actions">
+            <button class="text-action" id="empty-note-button" type="button">Haftnotiz zeichnen <span>↗</span></button>
+            <button class="text-action" id="empty-example-button" type="button">Beispiel platzieren <span>↗</span></button>
+          </div>
         </div>
         <div class="marquee" id="marquee" hidden></div>
         <svg id="minimap" class="minimap panel" viewBox="0 0 200 120" aria-label="Miniübersicht – klicken zum Navigieren" role="img"></svg>
         <div class="zoom-controls panel">
-          <button id="minimap-toggle" title="Miniübersicht" aria-label="Miniübersicht">▧</button><button id="fit-button" title="Alle Inhalte anzeigen (1)" aria-label="Alle Inhalte anzeigen"><svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>
+          <button id="minimap-toggle" type="button" title="Miniübersicht" aria-label="Miniübersicht" aria-controls="minimap" aria-pressed="true">▧</button><button id="fit-button" title="Alle Inhalte anzeigen (1)" aria-label="Alle Inhalte anzeigen"><svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>
           <button id="zoom-out" aria-label="Verkleinern" title="Verkleinern">−</button>
           <button class="zoom-value" id="zoom-value" title="Ansicht zurücksetzen">100%</button>
           <button id="zoom-in" aria-label="Vergrößern" title="Vergrößern">+</button><button id="fullscreen-button" title="Vollbild" aria-label="Vollbild"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button>
@@ -161,10 +168,10 @@
     <input id="file-input" type="file" accept="application/json,.json" hidden />
     <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
-    <script src="./user-profile.js?v=local-20261213-1"></script>
+    <script src="./user-profile.js?v=note-overlays-20261213-1"></script>
     <script src="./uml-editor.js?v=local-20261213-1"></script>
     <script src="./wireframe-library.js?v=local-20261213-1"></script>
-    <script src="./board-tools.js?v=local-20261213-1"></script>
-    <script src="./app.js?v=local-20261213-1"></script>
+    <script src="./board-tools.js?v=frame-aspect-20261213-1"></script>
+    <script src="./app.js?v=frame-aspect-20261213-1"></script>
   </body>
 </html>

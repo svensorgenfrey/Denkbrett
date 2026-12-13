@@ -11,8 +11,11 @@ function fixture({ snap = false } = {}) {
     constructor(tag = 'div') { this.tagName = tag.toUpperCase(); this.listeners = {};  this.children = []; this.dataset = {}; this.hidden = false; this.value = ''; this.style = { setProperty(key, value) { this[key] = value; }, removeProperty(key) { delete this[key]; } }; this.classList = { add() {}, remove() {}, toggle() {} }; this.clientWidth = 1440; this.clientHeight = 900; this.offsetWidth = 285; this.offsetHeight = 45; }
     append(...items) { this.children.push(...items); this.lastElementChild = this.children.at(-1); }
     replaceChildren(...items) { this.children = items; }
-    setAttribute(k,v) { this[k] = v; }
+    setAttribute(k,v) { (this.attributeNames ||= new Set()).add(k); this[k] = v; }
     getAttribute(k) { return this[k]; }
+    hasAttribute(k) { return this.attributeNames?.has(k) || false; }
+    removeAttribute(k) { this.attributeNames?.delete(k); delete this[k]; }
+    toggleAttribute(k) { const add = !this.hasAttribute(k); if (add) this.setAttribute(k, ''); else this.removeAttribute(k); return add; }
     addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
     contains(node) { return node === this || this.children.some(child => child.contains?.(node)); }
     getBoundingClientRect() { return {left:0, top:0,width:1440,height:900}; }
@@ -49,7 +52,7 @@ function fixture({ snap = false } = {}) {
   vm.runInContext(source,context);
   const api=context.testAPI;
   api.state.board=api.newBoard('Test'); api.state.board.settings.snap = snap; api.state.boards=[api.state.board];
-  get('#minimap').hidden=true;
+  get('#minimap').setAttribute('hidden', '');
   return { ...api, toolButton: label => toolNodes.find(node => node['aria-label'] === label), node: get, document, dispatchKey: event => { for (const listener of documentListeners.keydown || []) listener(event); } };
 }
 test('modified wheel zoom uses fixed percentage-point steps around the cursor', () => {
@@ -122,9 +125,9 @@ test('duplicating a diagram remaps its connections, parents, and graph identity'
   for(const c of copies.filter(e=>e.parentId))assert.ok(ids.has(c.parentId));
 });
 test('history restores layer visibility and grid settings together with objects',()=>{
-  const {state,pushHistory,undo,redo}=fixture();pushHistory();state.board.settings.grid='lines';state.board.layers[0].visible=false;
+  const {state,pushHistory,undo,redo}=fixture();pushHistory();state.board.settings.grid='none';state.board.layers[0].visible=false;
   undo();assert.equal(state.board.settings.grid,'dots');assert.equal(state.board.layers[0].visible,true);
-  redo();assert.equal(state.board.settings.grid,'lines');assert.equal(state.board.layers[0].visible,false);
+  redo();assert.equal(state.board.settings.grid,'none');assert.equal(state.board.layers[0].visible,false);
 });
 test('locking a layer prevents deletion and frame movement',()=>{
   const {state,features,deleteSelected}=fixture();features.seed(state.board);state.board.layers[0].locked=true;state.selection=[state.board.elements[0].id];const count=state.board.elements.length;
@@ -1201,4 +1204,56 @@ test('legacy group copies assign unique child IDs and groups stay within the JSO
   state.board.elements.push({ id: 'too-deep', type: 'rect', x: 1000, y: 100, w: 100, h: 100 });
   state.selection = state.board.elements.filter(e => e.id !== 'legacy').map(e => e.id); api.groupSelected();
   assert.equal(state.board.elements.length, count + 1); assert.equal(state.undo.length, depth);
+});
+
+test('board background settings normalize legacy line grids to dots while preserving hidden grids and snapping', () => {
+  const { features } = fixture();
+  for (const grid of ['dots', 'lines', 'other', undefined]) assert.equal(features.gridSettings({ grid }).grid, 'dots');
+  assert.equal(features.gridSettings({ grid: 'none' }).grid, 'none');
+  assert.equal(features.gridSettings({ grid: 'none', snap: false, snapVersion: 1 }).snap, false);
+});
+
+test('Alt creates exact 16:9 frames in all drag directions with and without snapping', () => {
+  for (const snap of [false, true]) for (const [dx, dy] of [[300, 90], [90, 200], [-300, 90], [300, -90], [-90, -200]]) {
+    const { state, features, undo, redo } = fixture({ snap }); state.tool = 'frame';
+    const start = { x: 480, y: 360 };
+    features.begin({ ...pointer(start.x, start.y), altKey: true }, start);
+    features.move({ ...pointer(start.x + dx, start.y + dy), altKey: true, shiftKey: true });
+    const frame = state.board.elements[0];
+    assert.ok(Math.abs(frame.w / frame.h - 16 / 9) < 1e-10);
+    assert.ok(Math.abs((dx < 0 ? frame.x + frame.w : frame.x) - start.x) < 1e-8);
+    assert.ok(Math.abs((dy < 0 ? frame.y + frame.h : frame.y) - start.y) < 1e-8);
+    features.end({ type: 'pointerup', altKey: true });
+    assert.ok(Math.abs(frame.w / frame.h - 16 / 9) < 1e-10); assert.equal(state.undo.length, 1);
+    undo(); assert.equal(state.board.elements.length, 0);
+    redo(); assert.ok(Math.abs(state.board.elements[0].w / state.board.elements[0].h - 16 / 9) < 1e-10);
+  }
+});
+
+test('Alt resizing holds 16:9 at every frame handle while preserving its opposite anchor', () => {
+  for (const snap of [false, true]) for (const handle of ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']) for (const delta of [[96, 72], [-900, -900]]) {
+    const { resizeItem } = fixture({ snap });
+    const start = { id: 'frame', type: 'frame', x: 240, y: 240, w: 480, h: 288 }, frame = { ...start };
+    resizeItem(frame, start, handle, ...delta, true);
+    const anchorX = handle.includes('w') ? 1 : handle.includes('e') ? 0 : .5;
+    const anchorY = handle.includes('n') ? 1 : handle.includes('s') ? 0 : .5;
+    assert.ok(Math.abs(frame.w / frame.h - 16 / 9) < 1e-10, handle);
+    assert.ok(Math.abs(frame.x + anchorX * frame.w - start.x - anchorX * start.w) < 1e-8, handle);
+    assert.ok(Math.abs(frame.y + anchorY * frame.h - start.y - anchorY * start.h) < 1e-8, handle);
+    assert.ok(frame.w >= 24 && frame.h >= 24);
+  }
+});
+
+test('Alt frame constraints are temporary and do not change other shape resize behavior', () => {
+  const { state, features, resizeItem } = fixture(); state.tool = 'frame';
+  features.begin(pointer(100, 100), { x: 100, y: 100 });
+  features.move({ ...pointer(400, 200), altKey: true });
+  assert.ok(Math.abs(state.board.elements[0].w / state.board.elements[0].h - 16 / 9) < 1e-10);
+  features.move(pointer(400, 200)); assert.equal(state.board.elements[0].w, 300); assert.equal(state.board.elements[0].h, 100);
+  features.end({ type: 'pointerup' });
+  const start = { type: 'frame', x: 0, y: 0, w: 480, h: 288 }, frame = { ...start };
+  resizeItem(frame, start, 'se', 120, 40, true); assert.ok(Math.abs(frame.w / frame.h - 16 / 9) < 1e-10);
+  resizeItem(frame, start, 'se', 120, 40, false); assert.equal(frame.w, 600); assert.equal(frame.h, 328);
+  const rect = { ...start, type: 'rect' }; resizeItem(rect, { ...rect }, 'se', 120, 40, true);
+  assert.equal(rect.w, 600); assert.equal(rect.h, 328);
 });

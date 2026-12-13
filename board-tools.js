@@ -61,7 +61,7 @@ function createCanvasBoardTools(api) {
   const snap = n => state.board?.settings?.snap ? Math.round(n / gridSize()) * gridSize() : n;
   function gridSettings(input) {
     const settings = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
-    return { ...settings, grid: ['dots', 'lines', 'none'].includes(settings.grid) ? settings.grid : 'dots',
+    return { ...settings, grid: settings.grid === 'none' ? 'none' : 'dots',
       snap: settings.snapVersion === 1 ? settings.snap !== false : true, snapVersion: 1 };
   }
   function movementOrigin(initial) {
@@ -603,9 +603,36 @@ function createCanvasBoardTools(api) {
     if(state.editing)finishTextEdit(true);
     panel=name; $('#feature-panel').hidden=false;dom.shapePopover.hidden=true;
     const titles={notes:'Haftnotizen',connections:'Linien & Verbindungen',drawing:'Freihand zeichnen',media:'Dateien & Medien',more:'Mehr Möglichkeiten',layers:'Frames & Ebenen',settings:'Board-Einstellungen'};
-    $('#feature-title').textContent=titles[name]||'Werkzeuge';$('#feature-eyebrow').hidden=false;$('#feature-eyebrow').textContent='DEIN CANVAS';renderPanel();
+    $('#feature-title').textContent=titles[name]||'Werkzeuge';$('#feature-eyebrow').hidden=name==='settings';$('#feature-eyebrow').textContent='DEIN CANVAS';renderPanel();
   }
   function closePanel() {panel='';$('#feature-panel').hidden=true;}
+  function renderBoardTitle() {
+    const heading = $('#feature-title'), board = state.board;
+    heading.dataset.boardId = board.id; heading.dataset.boardName = board.name;
+    const trigger = el('button', 'board-name-button', board.name);
+    trigger.type = 'button'; trigger.title = 'Boardnamen bearbeiten'; trigger.setAttribute('aria-label', 'Boardnamen bearbeiten');
+    trigger.onclick = () => {
+      const input = el('input', 'feature-field board-name-input'); input.value = board.name; input.maxLength = 80;
+      input.setAttribute('aria-label', 'Boardname');
+      let finished = false;
+      const finish = save => {
+        if (finished) return; finished = true;
+        const name = input.value.trim().slice(0, 80);
+        if (save && name && state.board === board && name !== board.name) {
+          board.name = name; markChanged(); render();
+        }
+        renderBoardTitle();
+      };
+      input.onblur = () => finish(true);
+      input.onkeydown = event => {
+        if (!['Enter', 'Escape'].includes(event.key)) return;
+        event.preventDefault(); event.stopPropagation(); finish(event.key === 'Enter');
+        heading.querySelector('button')?.focus();
+      };
+      heading.replaceChildren(input); input.focus(); input.select();
+    };
+    heading.replaceChildren(trigger);
+  }
   function renderPanel() {
     const c=content();c.replaceChildren();if(!state.board)return;
     if(panel==='notes') {
@@ -640,11 +667,12 @@ function createCanvasBoardTools(api) {
     }
     if(panel==='layers') renderLayers();
     if(panel==='settings') {
-      label('Boardname');const name=field(state.board.name);name.onchange=()=>{if(name.value.trim()){state.board.name=name.value.trim().slice(0,80);render();markChanged();}};
-      label('Raster');const select=el('select','feature-field');for(const [value,title]of[['dots','Punktraster'],['lines','Linienraster'],['none','Kein Raster']]){const o=el('option','',title);o.value=value;select.append(o);}select.value=state.board.settings.grid;select.onchange=()=>commit(()=>state.board.settings.grid=select.value);c.append(select);
-      const wrap=el('label','blank-check'),check=el('input');check.type='checkbox';check.checked=state.board.settings.snap;check.onchange=()=>commit(()=>state.board.settings.snap=check.checked);wrap.append(check,document.createTextNode('Am Raster einrasten'));c.append(wrap);
-      label('Arbeitsbereich');button('Boardübersicht öffnen',()=>{closePanel();openBoards();});button('Neues, leeres Board',()=>{closePanel();createBoard();});button('Alle Inhalte anzeigen',fitContent);button('Tastenkürzel',shortcuts);
-      button('Beispielboard entdecken',()=>{closePanel();api.createExampleBoard();});
+      renderBoardTitle();
+      const gridWrap=el('label','blank-check'),hideGrid=el('input');hideGrid.type='checkbox';hideGrid.id='hide-board-grid';hideGrid.checked=state.board.settings.grid==='none';hideGrid.onchange=()=>commit(()=>state.board.settings.grid=hideGrid.checked?'none':'dots');gridWrap.append(hideGrid,document.createTextNode('Punktraster ausblenden'));c.append(gridWrap);
+      const wrap=el('label','blank-check'),check=el('input');check.type='checkbox';check.id='snap-board-grid';check.checked=state.board.settings.snap;check.onchange=()=>commit(()=>state.board.settings.snap=check.checked);wrap.append(check,document.createTextNode('Am Raster einrasten'));c.append(wrap);
+      c.append(el('h3','panel-subtitle','Aktionen'));
+      button('Neues, leeres Board',()=>{closePanel();createBoard();});button('Tastenkürzel',shortcuts);
+      const exportButton=button('Board als PNG speichern',()=>api.exportBoardPng());exportButton.dataset.exportBoard='';
       c.append(el('p','dialog-note','Deine Boards werden automatisch in diesem Browser gespeichert. Mit einem JSON-Export sicherst du Inhalte und hochgeladene Dateien.'));
     }
   }
@@ -893,7 +921,16 @@ function createCanvasBoardTools(api) {
       g.moved ||= Math.hypot(screen.x - g.screenStart.x, screen.y - g.screenStart.y) >= 4;
       if (item.type === 'connector') attachEndpoint(item, 'to', p, connectionTarget(p, item.id));
       else if(item.type==='path'){g.points.push([p.x,p.y]);const xs=g.points.map(v=>v[0]),ys=g.points.map(v=>v[1]);item.x=Math.min(...xs);item.y=Math.min(...ys);item.w=item.baseW=Math.max(1,Math.max(...xs)-item.x);item.h=item.baseH=Math.max(1,Math.max(...ys)-item.y);item.points=g.points.map(v=>[v[0]-item.x,v[1]-item.y]);}
-      else{let dx=snap(p.x)-g.start.x,dy=snap(p.y)-g.start.y;const ratio=fixedAspect(item);if(ratio){const height=Math.max(Math.abs(dy),Math.abs(dx)/ratio);dx=Math.sign(dx||1)*height*ratio;dy=Math.sign(dy||1)*height;}else if(item.equalSides||event.shiftKey){const size=Math.max(Math.abs(dx),Math.abs(dy));dx=Math.sign(dx||1)*size;dy=Math.sign(dy||1)*size;}item.x=snap(Math.min(g.start.x,g.start.x+dx));item.y=snap(Math.min(g.start.y,g.start.y+dy));item.w=Math.max(1,Math.abs(dx));item.h=Math.max(1,Math.abs(dy));item.reverseX=dx<0;item.reverseY=dy<0;}
+      else {
+        let dx=snap(p.x)-g.start.x,dy=snap(p.y)-g.start.y;
+        const frame169=item.type==='frame'&&event.altKey;
+        const ratio=frame169?16/9:fixedAspect(item);
+        if(ratio){const height=Math.max(frame169?1:0,Math.abs(dy),Math.abs(dx)/ratio);dx=Math.sign(dx||1)*height*ratio;dy=Math.sign(dy||1)*height;}
+        else if(item.equalSides||event.shiftKey){const size=Math.max(Math.abs(dx),Math.abs(dy));dx=Math.sign(dx||1)*size;dy=Math.sign(dy||1)*size;}
+        const x=Math.min(g.start.x,g.start.x+dx),y=Math.min(g.start.y,g.start.y+dy);
+        item.x=frame169?x:snap(x);item.y=frame169?y:snap(y);
+        item.w=Math.max(1,Math.abs(dx));item.h=Math.max(1,Math.abs(dy));item.reverseX=dx<0;item.reverseY=dy<0;
+      }
       if (g.tool.startsWith('wireframe:')) { item.w = Math.max(24, item.w); item.h = Math.max(24, item.h); }
     }
     render();event.preventDefault();return true;
@@ -1256,13 +1293,32 @@ function createCanvasBoardTools(api) {
     }if(items.length){insert(items);toast(`${items.length} Datei${items.length===1?'':'en'} eingefügt.`);}
   }
   function miniRender(){
-    const mini=$('#minimap');if(mini.hidden)return;
+    const mini=$('#minimap'),hidden=mini.hasAttribute('hidden');
+    $('#minimap-toggle').setAttribute('aria-pressed',String(!hidden));
+    if(hidden){minimapBounds=null;return;}
     const items=state.board.elements.filter(e=>visible(e)&&(e.type!=='connector'||endpoints(e))),viewport={x:-state.view.x/state.view.zoom,y:-state.view.y/state.view.zoom,w:dom.workspace.clientWidth/state.view.zoom,h:dom.workspace.clientHeight/state.view.zoom};
     const all=[...items.map(bounds),viewport],minX=Math.min(...all.map(e=>e.x))-35,minY=Math.min(...all.map(e=>e.y))-35,maxX=Math.max(...all.map(e=>e.x+e.w))+35,maxY=Math.max(...all.map(e=>e.y+e.h))+35,scale=Math.min(180/(maxX-minX),100/(maxY-minY)),ox=(200-(maxX-minX)*scale)/2,oy=(120-(maxY-minY)*scale)/2;
     minimapBounds={minX,minY,scale,ox,oy};mini.replaceChildren();for(const item of items){if(item.type==='connector'){const [a,b]=endpoints(item);mini.append(svg('line',{x1:ox+(a.x-minX)*scale,y1:oy+(a.y-minY)*scale,x2:ox+(b.x-minX)*scale,y2:oy+(b.y-minY)*scale,stroke:item.stroke||'#999', 'stroke-width':1}));continue;}const b=bounds(item);mini.append(svg('rect',{x:ox+(b.x-minX)*scale,y:oy+(b.y-minY)*scale,width:Math.max(1,b.w*scale),height:Math.max(1,b.h*scale),rx:1,fill:item.type==='frame'?'#f8f8fc':(item.fill&&item.fill!=='none'?item.fill:'#d7d4e5'),stroke:item.type==='frame'?'#e1deeb':'none','stroke-width':.5}));}
     mini.append(svg('rect',{x:ox+(viewport.x-minX)*scale,y:oy+(viewport.y-minY)*scale,width:viewport.w*scale,height:viewport.h*scale,rx:2,fill:'#4262ff08',stroke:'#9baaff','stroke-width':1}));
   }
-  function renderExtras(){if(!state.board)return;$('#library-button').setAttribute('aria-expanded',String(!dom.library.hidden));$('#library-button').classList.toggle('active',!dom.library.hidden);renderConnectionHints();miniRender();if(panel==='layers'){const signature=JSON.stringify([state.board.layers,state.board.elements.map(e=>[e.id,e.locked,e.text?.slice(0,25)]),state.selection]);if(signature!==renderExtras.last){renderExtras.last=signature;renderPanel();}}}
+  function renderExtras() {
+    if (!state.board) return;
+    $('#library-button').setAttribute('aria-expanded', String(!dom.library.hidden));
+    $('#library-button').classList.toggle('active', !dom.library.hidden);
+    renderConnectionHints(); miniRender();
+    if (panel === 'layers') {
+      const signature = JSON.stringify([state.board.layers, state.board.elements.map(e => [e.id, e.locked, e.text?.slice(0, 25)]), state.selection]);
+      if (signature !== renderExtras.last) { renderExtras.last = signature; renderPanel(); }
+    }
+    if (panel === 'settings') {
+      const heading = $('#feature-title');
+      if (heading.dataset.boardId !== state.board.id) renderPanel();
+      else if (heading.dataset.boardName !== state.board.name) renderBoardTitle();
+      $('#hide-board-grid').checked = state.board.settings.grid === 'none';
+      $('#snap-board-grid').checked = state.board.settings.snap;
+    }
+  }
+
   function present(step=0){const frames=state.board.elements.filter(e=>e.type==='frame'&&visible(e));if(!frames.length){toast('Erstelle zuerst einen Frame (F).');return;}if(presentation===-1){presentationView={...state.view};closePanel();state.selection=[];presentation=0;}else presentation=(presentation+step+frames.length)%frames.length;document.body.classList.add('presenting');$('#presentation-controls').hidden=false;$('#presentation-label').textContent=`${presentation+1} / ${frames.length} · ${frames[presentation].text}`;focusFrame(frames[presentation]);}
   function stopPresentation(){presentation=-1;document.body.classList.remove('presenting');$('#presentation-controls').hidden=true;if(presentationView)state.view={...presentationView};render();markChanged();}
   function copySelection(){clipboard=clone(chosen());const keys=new Set();walkTagElements(clipboard,item=>keys.add(item.id));clipboard.push(...clone(state.board.elements.filter(e=>e.type==='connector'&&!keys.has(e.id)&&keys.has(e.fromId)&&keys.has(e.toId))));if(clipboard.length)toast('Auswahl kopiert. Mit Strg/⌘ + V einfügen.');}
@@ -1343,7 +1399,7 @@ function createCanvasBoardTools(api) {
   }
   function setup(){
     $$('[data-panel]').forEach(b=>b.onclick=()=>openPanel(b.dataset.panel));$('#close-feature').onclick=closePanel;$('#board-options').onclick=()=>openPanel('settings');
-    $('#minimap-toggle').onclick=()=>{$('#minimap').hidden=!$('#minimap').hidden;miniRender();};
+    $('#minimap-toggle').onclick=()=>{$('#minimap').toggleAttribute('hidden');miniRender();};
     $('#minimap').addEventListener('pointerdown',event=>{if(!minimapBounds)return;const rect=event.currentTarget.getBoundingClientRect(),p=minimapBounds,x=(event.clientX-rect.left)*200/rect.width,y=(event.clientY-rect.top)*120/rect.height;state.view.x=dom.workspace.clientWidth/2-((x-p.ox)/p.scale+p.minX)*state.view.zoom;state.view.y=dom.workspace.clientHeight/2-((y-p.oy)/p.scale+p.minY)*state.view.zoom;render();markChanged();});
     $('#fullscreen-button').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{toast('Vollbild wird in dieser Vorschau nicht unterstützt.');}};
     $('#media-input').onchange=event=>{importMedia(event.target.files);event.target.value='';};
