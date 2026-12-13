@@ -255,30 +255,3 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .tool-button { width: 33px; height: 33px; }
   .library-drawer { left: 51px; top: 7px; bottom: 7px; }
 }
-/* Google Drive sharing, including installations below /denkbrett/. */
-.share-dialog { width: min(600px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); overflow: auto; padding: 26px; border: 1px solid #e1dfe8; border-radius: 18px; color: #343347; box-shadow: 0 18px 80px #29223e30; }
-.share-dialog::backdrop { background: #24213555; }
-.share-dialog p { line-height: 1.5; }
-.share-dialog label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 7px; }
-.share-dialog input, .share-dialog select { min-width: 0; padding: 10px; border: 1px solid #dcd9e5; border-radius: 8px; background: white; color: inherit; }
-.share-actions, .share-link-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
-.share-link-row input { flex: 1; }
-.share-invite { display: grid; grid-template-columns: minmax(100px, 1fr) auto; gap: 8px; margin-bottom: 18px; }
-.share-invite label { grid-column: 1 / -1; }
-.share-invite button { grid-column: 1 / -1; }
-.share-note { font-size: 12px; color: #737080; }
-#drive-message { color: #605679; overflow-wrap: anywhere; }
-.drive-status { position: relative; flex: none; font-size: 13px; }
-.drive-status[hidden], .drive-status:not([open]) > .drive-menu-panel { display: none; }
-.drive-menu-toggle { list-style: none; display: flex; align-items: center; gap: 7px; cursor: pointer; border: 0; background: transparent; white-space: nowrap; }
-.drive-menu-toggle::-webkit-details-marker { display: none; }
-.drive-menu-toggle .drive-menu-caret { width: 12px; height: 12px; }
-.drive-status[open] > .drive-menu-toggle, .drive-menu-toggle:hover { background: #f0f2ff; }
-.drive-status[data-editing="true"] > .drive-menu-toggle { color: #4262ff; }
-.drive-menu-panel { position: absolute; top: calc(100% + 10px); right: 0; z-index: 50; width: 340px; max-width: calc(100vw - 24px); padding: 16px; display: flex; flex-direction: column; gap: 8px; border-radius: 12px; box-shadow: 0 8px 32px #21233820; }
-.drive-menu-panel > strong { font-size: 14px; color: #292a3c; }
-.drive-menu-panel > p { font-size: 13px; color: #737080; line-height: 1.5; margin: 0 0 8px; overflow-wrap: anywhere; }
-.drive-menu-panel .secondary-button { width: 100%; justify-content: flex-start; font-size: 13px; white-space: normal; }
-.drive-menu-panel button:disabled { opacity: .45; cursor: default; }
-body.drive-readonly .context-menu { display: none; }
-@media (max-width: 760px) { .drive-menu-toggle .drive-menu-caret { display: none; } .share-dialog { padding: 18px; } .share-invite { grid-template-columns: 1fr; } }

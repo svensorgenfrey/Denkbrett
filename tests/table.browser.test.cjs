@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '..');
 let server, browser, context, page, origin, errors;
 before(async () => {
-  const files = new Set(['index.html', 'app.js', 'google-drive.js', 'board-tools.js', 'wireframe-library.js', 'uml-editor.js', 'user-profile.js', 'styles.css', 'canvasboard.css', 'assets/denkbrett-icon.svg']);
+  const files = new Set(['index.html', 'app.js', 'board-tools.js', 'wireframe-library.js', 'uml-editor.js', 'user-profile.js', 'styles.css', 'canvasboard.css', 'assets/denkbrett-icon.svg']);
   server = http.createServer((request, response) => {
     const name = new URL(request.url, 'http://localhost').pathname.slice(1) || 'index.html';
     if (!files.has(name)) { response.writeHead(404); response.end(); return; }
@@ -203,16 +203,13 @@ test('the color flyout changes only table headers and keeps color and widths thr
   assert.deepEqual(imported.columnWidths, [280, 120, 200]); assert.equal(imported.headerFill, '#dceaff');
 });
 
-test('column controls respect object locks and shared read-only boards, and malformed imports are rejected', async () => {
+test('column controls respect object locks, and malformed imports are rejected', async () => {
   await page.evaluate(() => { testAPI.state.board.elements[0].locked = true; testAPI.render(); });
   assert.equal(await page.locator('[data-table-column]').count(), 0);
   await content(); assert.equal(await page.getByLabel('Breite Spalte 1 (px)', { exact: true }).isDisabled(), true);
   const before = await table();
   await page.getByLabel('Breite Spalte 1 (px)', { exact: true }).evaluate(input => { input.value = '999'; input.dispatchEvent(new Event('change')); });
   assert.deepEqual(await table(), before);
-  await page.evaluate(() => { delete testAPI.state.board.elements[0].locked; testAPI.state.board.drive = { fileId: 'test-readonly' }; testAPI.render(); });
-  assert.equal(await page.locator('[data-table-column]').count(), 0);
-  assert.equal(await page.locator('#context-menu').isVisible(), false);
   const results = await page.evaluate(() => [[], [100], [100, 0, 200], [100, -1, 200], [100, '200', 200], [100, 1e8, 200]].map(columnWidths => {
     const board = testAPI.portableBoard(testAPI.state.board); board.elements[0].columnWidths = columnWidths;
     try { testAPI.validateBoard(board); return false; } catch { return true; }

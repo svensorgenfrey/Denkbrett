@@ -3,13 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; frame-src data:; object-src 'none'" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#f6f7f8" />
     <meta name="description" content="Dein Canvas für Ideen, Diagramme und gemeinsame Pläne." />
     <title>Denkbrett</title>
     <link rel="icon" type="image/svg+xml" href="./assets/denkbrett-icon.svg" />
-    <link rel="stylesheet" href="./styles.css?v=palette-20261212-1" />
-    <link rel="stylesheet" href="./canvasboard.css?v=palette-20261212-1" />
+    <link rel="stylesheet" href="./styles.css?v=local-20261213-1" />
+    <link rel="stylesheet" href="./canvasboard.css?v=local-20261213-1" />
   </head>
   <body>
     <header class="topbar">
@@ -23,51 +24,12 @@
         <div class="history-controls" role="group" aria-label="Bearbeitungsschritte">
           <button id="undo-button" title="Rückgängig (Strg/⌘+Z)" aria-label="Rückgängig">↶</button><button id="redo-button" title="Wiederholen (Strg/⌘+Umschalt+Z)" aria-label="Wiederholen">↷</button>
         </div>
-        <details id="drive-status" class="drive-status" hidden>
-          <summary id="drive-menu-toggle" class="top-button drive-menu-toggle" aria-label="Bearbeitung und Freigabe" aria-controls="drive-menu-panel">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 11-11 4 4L8 20l-5 1ZM13 7l4 4M4 16l4 4"/></svg><span>Bearbeiten</span>
-            <svg class="drive-menu-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
-          </summary>
-          <div id="drive-menu-panel" class="drive-menu-panel panel" aria-label="Geteiltes Board">
-            <strong>Geteiltes Board</strong>
-            <p id="drive-status-text" role="status" aria-live="polite"></p>
-            <button id="drive-edit" class="secondary-button" type="button">Bearbeitung starten</button>
-            <button id="drive-finish" class="secondary-button" type="button" hidden>Speichern & freigeben</button>
-            <button id="drive-refresh" class="secondary-button" type="button">Aktualisieren</button>
-          </div>
-        </details>
         <div class="save-state" id="save-state"><span class="save-dot"></span><span id="save-label">Gespeichert</span></div>
-        <button class="top-button" id="share-button" type="button" aria-label="Board teilen" title="Board teilen"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-4M9 14l6 4"/></svg><span>Teilen</span></button>
         <button class="top-button" id="present-button"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="m9 21 3-4 3 4M10 8l5 3-5 3Z"/></svg><span>Präsentieren</span></button>
         <button class="top-button primary-button" id="export-button"><svg viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg><span>Exportieren</span></button>
         <button class="avatar" id="privacy-button" title="Nutzermenü" aria-label="Nutzermenü" aria-expanded="false" aria-controls="user-menu">Du</button>
       </div>
     </header>
-
-    <dialog id="share-dialog" class="share-dialog" aria-labelledby="share-title">
-      <div class="dialog-head"><h2 id="share-title">Board mit Google Drive teilen</h2><button id="share-close" type="button" aria-label="Teilen schließen">×</button></div>
-      <p>Alle können den gespeicherten Stand ansehen. Jeweils eine Person kann das Board bearbeiten.</p>
-      <p id="drive-account"></p>
-      <p id="drive-message" role="status" aria-live="polite"></p>
-      <div class="share-actions">
-        <button id="drive-login" class="primary-button" type="button">Mit Google verbinden</button>
-        <button id="drive-publish" class="primary-button" type="button" hidden>Dieses Board in Drive bereitstellen</button>
-        <button id="drive-open" class="secondary-button" type="button" hidden>Board aus Drive öffnen</button>
-        <button id="drive-logout" class="secondary-button" type="button" hidden>Google trennen</button>
-      </div>
-      <section id="drive-sharing" hidden>
-        <label for="drive-link">Denkbrett-Link</label>
-        <div class="share-link-row"><input id="drive-link" type="url" readonly /><button id="drive-copy" class="secondary-button" type="button">Kopieren</button></div>
-        <form id="drive-invite-form" class="share-invite">
-          <label for="drive-email">Person einladen</label>
-          <input id="drive-email" type="email" autocomplete="email" placeholder="name@beispiel.de" required maxlength="254" />
-          <select id="drive-role" aria-label="Zugriffsrecht"><option value="reader">Kann ansehen</option><option value="writer">Kann bearbeiten</option></select>
-          <button class="primary-button" type="submit">Einladen</button>
-        </form>
-        <a id="drive-manage" target="_blank" rel="noopener noreferrer">Zugriffe in Google Drive verwalten ↗</a>
-      </section>
-      <p class="share-note">Eine lokale Kopie bleibt in diesem Browser. Noch nicht übertragene Änderungen werden bei einer unterbrochenen Bearbeitung als eigener Entwurf gesichert.</p>
-    </dialog>
 
     <aside id="user-menu" class="user-menu panel" aria-label="Nutzermenü" hidden>
       <div class="user-menu-heading"><strong id="user-name">Dein Profil</strong><button id="close-user-menu" class="subtle-icon-button" type="button" aria-label="Nutzermenü schließen">×</button></div>
@@ -75,16 +37,12 @@
       <button id="change-user-name" class="wide-button" type="button">Namen ändern</button>
       <label class="user-menu-toggle"><input id="show-note-editors" type="checkbox" role="switch" /><span>Letzten Bearbeiter auf Haftnotizen anzeigen</span></label>
       <p class="user-menu-info">Dein Name und diese Einstellung werden in diesem Browser gespeichert.</p>
-      <nav class="user-menu-links" aria-label="Rechtliche Informationen">
-        <a href="./datenschutz.html" target="_blank" rel="noopener noreferrer">Datenschutz <span class="user-menu-link-hint">(neuer Tab)</span></a>
-        <a href="./nutzungsbedingungen.html" target="_blank" rel="noopener noreferrer">Nutzungsbedingungen <span class="user-menu-link-hint">(neuer Tab)</span></a>
-      </nav>
     </aside>
     <dialog id="profile-dialog" class="profile-dialog" aria-labelledby="profile-title" aria-describedby="profile-description">
       <form id="profile-form">
         <img src="./assets/denkbrett-icon.svg" alt="" width="48" height="48" />
         <h2 id="profile-title">Willkommen bei Denkbrett</h2>
-        <p id="profile-description">Wie heißt du? Dein Profil bleibt in diesem Browser. Dein Name kann auf Haftnotizen erscheinen und wird dann mit dem jeweiligen Board exportiert oder geteilt.</p>
+        <p id="profile-description">Wie heißt du? Dein Profil bleibt in diesem Browser. Dein Name kann auf Haftnotizen erscheinen und wird dann mit dem jeweiligen Board exportiert.</p>
         <label for="profile-name">Dein Name</label>
         <input id="profile-name" name="name" type="text" autocomplete="name" maxlength="64" required autofocus />
         <p id="profile-error" role="alert"></p>
@@ -203,11 +161,10 @@
     <input id="file-input" type="file" accept="application/json,.json" hidden />
     <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
-    <script src="./user-profile.js?v=palette-20261212-1"></script>
-    <script src="./uml-editor.js?v=shared-link-20261212-3"></script>
-    <script src="./wireframe-library.js?v=palette-20261212-1"></script>
-    <script src="./board-tools.js?v=groups-20261212-1"></script>
-    <script src="./google-drive.js?v=shared-link-20261212-3"></script>
-    <script src="./app.js?v=groups-20261212-1"></script>
+    <script src="./user-profile.js?v=local-20261213-1"></script>
+    <script src="./uml-editor.js?v=local-20261213-1"></script>
+    <script src="./wireframe-library.js?v=local-20261213-1"></script>
+    <script src="./board-tools.js?v=local-20261213-1"></script>
+    <script src="./app.js?v=local-20261213-1"></script>
   </body>
 </html>
