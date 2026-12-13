@@ -56,7 +56,7 @@ body{background:#f7f8fa}
 .text-creation-outline{stroke:#4262ff;stroke-width:1.5;stroke-dasharray:4 3;vector-effect:non-scaling-stroke;pointer-events:none}
 .selection-handle{stroke:#4262ff}
 .board-element[data-locked="true"]{cursor:default}
-.board-element[data-type="note"],.board-element[data-type="note-square"]{filter:drop-shadow(0 3px 3px #35312d0c)}
+.board-element[data-type="note"],.board-element[data-type="note-square"]{filter:drop-shadow(2px 3px 2px #35312d1f)}
 .object-label{pointer-events:none}
 .board-connector{pointer-events:visibleStroke;cursor:pointer}
 .connection-label{paint-order:stroke;stroke:#fff;stroke-width:7;stroke-linejoin:round}
