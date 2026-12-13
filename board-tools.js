@@ -1396,7 +1396,20 @@ function createCanvasBoardTools(api) {
     $$('[data-panel]').forEach(b=>b.onclick=()=>openPanel(b.dataset.panel));$('#close-feature').onclick=closePanel;$('#board-options').onclick=()=>openPanel('settings');
     $('#minimap-toggle').onclick=()=>{$('#minimap').toggleAttribute('hidden');miniRender();};
     $('#minimap').addEventListener('pointerdown',event=>{if(!minimapBounds)return;const rect=event.currentTarget.getBoundingClientRect(),p=minimapBounds,x=(event.clientX-rect.left)*200/rect.width,y=(event.clientY-rect.top)*120/rect.height;state.view.x=dom.workspace.clientWidth/2-((x-p.ox)/p.scale+p.minX)*state.view.zoom;state.view.y=dom.workspace.clientHeight/2-((y-p.oy)/p.scale+p.minY)*state.view.zoom;render();markChanged();});
-    $('#fullscreen-button').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{toast('Vollbild wird in dieser Vorschau nicht unterstützt.');}};
+    const fullscreenButton = $('#fullscreen-button');
+    const updateFullscreenButton = () => {
+      const active = !!document.fullscreenElement;
+      const label = active ? 'Vollbild verlassen' : 'Vollbild';
+      fullscreenButton.title = label;
+      fullscreenButton.setAttribute('aria-label', label);
+      fullscreenButton.setAttribute('aria-pressed', String(active));
+      $('svg path', fullscreenButton).setAttribute('d', active
+        ? 'M3 3l6 6m0-5v5H4m17-6-6 6m5 0h-5V4M3 21l6-6m-5 0h5v5m12 1-6-6m0 5v-5h5'
+        : 'M9 9 3 3m0 5V3h5m7 6 6-6m-5 0h5v5M9 15l-6 6m5 0H3v-5m12-1 6 6m0-5v5h-5');
+    };
+    document.addEventListener('fullscreenchange', updateFullscreenButton);
+    updateFullscreenButton();
+    fullscreenButton.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{toast('Vollbild wird in dieser Vorschau nicht unterstützt.');}};
     $('#image-input').onchange=event=>{importImages(event.target.files);event.target.value='';};
     dom.workspace.addEventListener('dragover',event=>{if(event.dataTransfer?.types.includes('Files'))event.preventDefault();});dom.workspace.addEventListener('drop',event=>{if(event.dataTransfer?.files.length){event.preventDefault();importImages(event.dataTransfer.files,worldPoint(screenPoint(event)));}});
     document.addEventListener('paste',event=>{if(api.uml.isOpen()||$('#profile-dialog').open)return;if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||document.activeElement.isContentEditable||$('#content-dialog').open)return;if(event.clipboardData?.files.length){event.preventDefault();importImages(event.clipboardData.files);}else if(!clipboard.length){const text=event.clipboardData?.getData('text/plain');if(text?.trim()){event.preventDefault();const p=center();insert(note(text.slice(0,5000),p.x-80,p.y-80));}}});
