@@ -77,6 +77,44 @@ test('toolbar replaces templates with searchable and categorized real component 
   await page.locator('#library-search').fill('existiert nicht'); assert.equal(await page.locator('#library-list .library-card').count(), 0);
 });
 
+test('W toggles wireframes, is documented and leaves text entry and browser shortcuts alone', async () => {
+  assert.equal(await page.locator('#library-button').getAttribute('title'), 'Wireframebibliothek (W)');
+  await page.keyboard.press('w');
+  assert.equal(await page.locator('#library-drawer').isVisible(), true);
+  assert.equal(await page.locator('#library-button').getAttribute('aria-expanded'), 'true');
+  await page.locator('#library-search').press('w');
+  assert.equal(await page.locator('#library-search').inputValue(), 'w');
+  assert.equal(await page.locator('#library-drawer').isVisible(), true);
+  await page.locator('#library-search').evaluate(n => n.blur());
+  await page.keyboard.press('Shift+W');
+  assert.equal(await page.locator('#library-drawer').isVisible(), false);
+  const modifiers = await page.evaluate(() => ['ctrlKey', 'metaKey', 'altKey'].map(modifier => {
+    let prevented = false;
+    const handled = testAPI.features.key({ key:'w', [modifier]:true, preventDefault() { prevented = true; } });
+    return { handled, prevented };
+  }));
+  assert.deepEqual(modifiers, Array.from({length:3}, () => ({handled:false, prevented:false})));
+  await page.getByRole('button', {name:'Text (T)', exact:true}).click();
+  await page.mouse.move(550, 350); await page.mouse.down();
+  await page.mouse.move(750, 430, {steps:5}); await page.mouse.up();
+  await page.locator('.inline-editor-input').fill('w');
+  await page.locator('.inline-editor-input').press('w');
+  assert.equal(await page.locator('.inline-editor-input').inputValue(), 'ww');
+  assert.equal(await page.locator('#library-drawer').isVisible(), false);
+  await commit();
+  await page.locator('#board-options').click();
+  await page.getByRole('button', {name:'Boardnamen bearbeiten', exact:true}).click();
+  await page.locator('.board-name-input').fill('W');
+  await page.locator('.board-name-input').press('w');
+  assert.equal(await page.locator('.board-name-input').inputValue(), 'Ww');
+  assert.equal(await page.locator('#library-drawer').isVisible(), false);
+  await page.locator('.board-name-input').press('Enter');
+  await page.getByRole('button', {name:'Tastenkürzel', exact:true}).click();
+  assert.match(await page.locator('#content-fields').textContent(), /W · Wireframebibliothek/);
+  await page.keyboard.press('w');
+  assert.equal(await page.locator('#library-drawer').isVisible(), false);
+});
+
 test('every component can be chosen and placed by click, with its own editable model', async () => {
   const catalog = await page.evaluate(() => testAPI.wireframes.catalog.map(c => ({ id: c.id, w: c.w, h: c.h })));
   for (const config of catalog) {
@@ -196,13 +234,13 @@ test('the library preserves filters and scroll through repeated placements and c
   await page.locator('#library-button').click(); assert.equal(await page.locator('#library-drawer').isVisible(), false);
 });
 
-test('Frames and Ebenen is reachable through more tools while the wireframe library stays open', async () => {
+test('Further functions and shapes remain accessible beside an open wireframe library', async () => {
   assert.equal(await page.locator('.tool-rail [data-panel="layers"]').count(), 0);
-  await page.locator('#library-button').click(); await page.getByRole('button', { name: 'Weitere Werkzeuge', exact: true }).click();
+  await page.locator('#library-button').click(); await page.getByRole('button', { name: 'Weitere Funktionen', exact: true }).click();
   const library = await page.locator('#library-drawer').boundingBox(), menu = await page.locator('#feature-panel').boundingBox();
   assert.ok(menu.x >= library.x + library.width + 10);
-  await page.locator('#feature-panel').getByRole('button', { name: 'Frames & Ebenen', exact: true }).click();
-  assert.equal(await page.locator('#feature-title').textContent(), 'Frames & Ebenen');
+  assert.equal(await page.locator('#feature-title').textContent(), 'Weitere Funktionen');
+  for (const name of ['Frames & Ebenen', 'Linien & Pfeile', 'Mehrere Haftnotizen erstellen']) assert.equal(await page.locator('#feature-panel').getByRole('button', { name, exact:true }).count(), 0);
   await page.locator('#close-feature').click();
   await page.getByRole('button', { name: 'Haftnotizen (N)', exact: true }).click();
   assert.equal(await page.locator('#library-drawer').isVisible(), true); assert.equal(await page.locator('#library-button').getAttribute('aria-expanded'), 'true');

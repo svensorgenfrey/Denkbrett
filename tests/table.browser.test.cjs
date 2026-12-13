@@ -53,6 +53,54 @@ async function drag(column, dx, dy = 0, cancel = false) {
   await page.mouse.up();
 }
 
+test('toolbar places wireframes under UML and table/task tools between drawing and frames', async () => {
+  const tools=await page.locator('.tool-rail .tool-button').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')));
+  const uml=tools.indexOf('UML-Editor');
+  assert.deepEqual(tools.slice(uml,uml+6),['UML-Editor','Wireframebibliothek (W)','Zeichnen (P)','Tabelle','Aufgabenkarte','Frames (F)']);
+  await page.getByRole('button',{name:'Weitere Funktionen',exact:true}).click();
+  assert.deepEqual(await page.locator('#feature-content .panel-card').allTextContents(),['▥Kanban','☷Zeitleiste']);
+  await page.getByRole('button',{name:'Tabelle',exact:true}).click();
+  assert.equal(await page.locator('#feature-panel').isVisible(),false);
+  assert.equal(await page.getByRole('button',{name:'Tabelle',exact:true}).evaluate(node=>node.classList.contains('active')),true);
+  await page.mouse.move(450,400);await page.mouse.down();await page.mouse.move(950,620,{steps:5});await page.mouse.up();
+  assert.equal(await page.evaluate(()=>testAPI.state.board.elements.at(-1).type),'table');
+  await page.getByRole('button',{name:'Aufgabenkarte',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'Aufgabenkarte',exact:true}).evaluate(node=>node.classList.contains('active')),true);
+  await page.mouse.move(550,150);await page.mouse.down();await page.mouse.move(850,350,{steps:5});await page.mouse.up();
+  const task=await page.evaluate(()=>testAPI.state.board.elements.at(-1));
+  assert.equal(task.type,'task');assert.equal(task.assignee,'');
+});
+
+test('task assignees edit on the card and in properties, preserve history and survive reload and JSON', async () => {
+  await page.evaluate(()=>{const a=testAPI;a.state.board.elements=[];a.state.selection=[];a.render();});
+  await page.getByRole('button',{name:'Aufgabenkarte',exact:true}).click();
+  await page.mouse.move(450,250);await page.mouse.down();await page.mouse.move(810,490,{steps:5});await page.mouse.up();
+  const card=page.locator('.board-element[data-type="task"]');
+  assert.match(await card.textContent(),/Verantwortlich:/);
+  await page.evaluate(()=>{const item=testAPI.state.board.elements[0];item.text='Freigabe einholen';item.due='2026-12-20';item.rotation=20;testAPI.state.view.zoom=.8;testAPI.render();});
+  const editAssignee=async()=>{
+    const point=await card.locator('[data-task-assignee] rect').evaluate(node=>{
+      const box=node.getBBox(),point=new DOMPoint(box.x+box.width/2,box.y+box.height/2).matrixTransform(node.getScreenCTM());return{x:point.x,y:point.y};
+    });
+    await page.mouse.dblclick(point.x,point.y);
+    assert.deepEqual(await page.evaluate(()=>testAPI.state.editing?.path),['assignee']);
+  };
+  await editAssignee();await page.getByRole('textbox',{name:'Verantwortlich',exact:true}).fill('Anna Müller');await page.keyboard.press('Control+Enter');
+  assert.equal((await table()).assignee,'Anna Müller');assert.match(await card.textContent(),/Anna Müller/);
+  assert.equal((await table()).text,'Freigabe einholen');assert.equal((await table()).due,'2026-12-20');
+  await page.evaluate(()=>testAPI.undo());assert.equal((await table()).assignee,'');
+  await page.evaluate(()=>testAPI.redo());assert.equal((await table()).assignee,'Anna Müller');
+  await editAssignee();await page.getByRole('textbox',{name:'Verantwortlich',exact:true}).fill('Abgebrochen');await page.keyboard.press('Escape');
+  assert.equal((await table()).assignee,'Anna Müller');
+  await content();await page.getByRole('textbox',{name:'Verantwortlich',exact:true}).fill('Ben');await page.getByRole('textbox',{name:'Verantwortlich',exact:true}).press('Tab');
+  assert.equal((await table()).assignee,'Ben');assert.match(await card.textContent(),/Ben/);
+  await page.evaluate(async()=>{await testAPI.saveNow();});await page.reload();
+  await page.waitForFunction(()=>window.testAPI?.state.board?.elements[0]?.assignee==='Ben');
+  assert.match(await page.locator('.board-element[data-type="task"]').textContent(),/Verantwortlich:.*Ben/);
+  const imported=await page.evaluate(()=>testAPI.validateBoard(testAPI.portableBoard(testAPI.state.board)).elements[0]);
+  assert.equal(imported.assignee,'Ben');assert.equal(imported.text,'Freigabe einholen');assert.equal(imported.due,'2026-12-20');
+});
+
 test('dragging a column boundary changes neighboring widths in one undo step without moving the table', async () => {
   const before = await table();
   await drag(0, 80);

@@ -3,6 +3,7 @@ function createCanvasBoardTools(api) {
   'use strict';
   const { state, dom, gridUnit, $, $$, id, clone, clamp, svg, element: el, addText, pushHistory, markChanged, render, renderSelectionMenu, setTool, setSelection, updateSelected, worldPoint, screenPoint, fitContent, beginTextEdit, finishTextEdit, deleteSelected, groupSelected, ungroupSelected, reorder, toast, templates, addTemplate, openBoards, createBoard, renameBoard } = api;
   const palette = api.colors.map(color => color.value);
+  const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
   const isStickyNote = item => ['note', 'note-square'].includes(item.type);
   const tagLabel = value => typeof value === 'string' ? Array.from(value.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/gu, ' ').trim()).slice(0, 40).join('') : '';
   const validTagColor = value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value);
@@ -47,15 +48,15 @@ function createCanvasBoardTools(api) {
   }
   let panel = '', noteColor = palette[0], drawColor = '#35364d', drawWidth = 3, currentLayer = 'default', connectFrom = null, clipboard = [], minimapBounds = null, presentation = -1, presentationView = null, pinch = null;
   const touches = new Map();
-  let pendingEmbedUrl = '';
-  const structuredKinds = ['table', 'kanban', 'task', 'timeline', 'document', 'slide'];
+  const structuredKinds = ['table', 'kanban', 'task', 'timeline'];
   const content = () => $('#feature-content');
   const center = () => worldPoint({ x: dom.workspace.clientWidth / 2, y: dom.workspace.clientHeight / 2 });
   const chosen = () => state.board.elements.filter(e => state.selection.includes(e.id));
   const layerOf = item => state.board?.layers?.find(l => l.id === (item?.layerId || 'default'));
   const editable = () => !!state.board;
   const locked = item => !editable() || !!(item?.locked || layerOf(item)?.locked);
-  const visible = item => item && !item.hidden && layerOf(item)?.visible !== false;
+  const supported = item => item && !['document','slide','file','embed'].includes(item.type);
+  const visible = item => supported(item) && !item.hidden && layerOf(item)?.visible !== false;
   const activeLayer = () => state.board?.layers?.some(l => l.id === currentLayer && l.visible && !l.locked) ? currentLayer : (state.board?.layers?.find(l => l.visible && !l.locked)?.id || 'default');
   const gridSize = () => gridUnit * (state.view.zoom < .3 ? 4 : 1);
   const snap = n => state.board?.settings?.snap ? Math.round(n / gridSize()) * gridSize() : n;
@@ -565,7 +566,6 @@ function createCanvasBoardTools(api) {
       addText(wrapper,{...item,fill:item.textColor||'#414052'},w,h);return true;
     }
     if(item.type==='image'){rect('#f3f3f8');wrapper.append(svg('image',{href:safeMedia(item.src),width:w,height:h,preserveAspectRatio:'xMidYMid meet'}));return true;}
-    if(item.type==='file'||item.type==='embed') {rect();txt(item.type==='file'?'▤  DATEI':'↗  VERKNÜPFTER INHALT',10,10,w-20,32,12,'#9390a4',true);txt(item.text||item.name||'Inhalt',10,48,w-20,70,19,'#444255',true);txt(item.type==='file'?'Doppelklick zum Öffnen':displayHost(item.url),10,h-40,w-20,34,12,'#8f8c9f');return true;}
     if(item.type==='table'){
       const layout = tableLayout(item); rect();
       layout.rows.forEach((row, r) => {
@@ -585,9 +585,18 @@ function createCanvasBoardTools(api) {
       rect('#f8f8fc');const columns=item.columns||[],gap=12,cw=(w-gap*(columns.length+1))/Math.max(1,columns.length);
       columns.forEach((col,i)=>{const x=gap+i*(cw+gap);wrapper.append(svg('rect',{x,y:14,width:cw,height:30,rx:4,fill:['#eeebf7','#e8f0ff','#e5f3ed'][i%3]}));txt(`${col.name}   ${(col.cards||[]).length}`,x,15,cw,28,12,'#6a627d',true);(col.cards||[]).forEach((c,j)=>{if(54+j*71+62>h)return;wrapper.append(svg('rect',{x,y:54+j*71,width:cw,height:62,rx:5,fill:'#fff',stroke:'#e8e6f0','data-kanban-card':j,'data-kanban-column':i}));txt(typeof c==='string'?c:c.title,x+1,60+j*71,cw-2,52,12,'#696378');});});return true;
     }
-    if(item.type==='task'){rect(item.fill||'#fff');wrapper.append(svg('rect',{x:0,y:0,width:5,height:h,rx:2,fill:item.status==='Erledigt'?'#86c2a9':'#9c8bd5'}));txt((item.status||'Offen').toUpperCase(),13,9,w-25,28,10,'#9b8cb6',true);txt(item.text||'Neue Aufgabe',13,39,w-25,h-78,17,'#565068',true);txt(`${item.assignee||'Nicht zugewiesen'}  ·  ${item.due||'Kein Termin'}`,13,h-34,w-25,28,11,'#9b95a9');return true;}
+    if(item.type==='task'){
+      rect(item.fill||'#fff');wrapper.append(svg('rect',{x:0,y:0,width:5,height:h,rx:2,fill:item.status==='Erledigt'?'#86c2a9':'#9c8bd5'}));
+      txt((item.status||'Offen').toUpperCase(),13,9,w-25,28,10,'#9b8cb6',true);
+      txt(item.text||'Neue Aufgabe',13,39,w-25,Math.max(1,h-106),17,'#565068',true);
+      const region=taskAssigneeRegion(item),field=svg('g',{'data-task-assignee':'','aria-label':'Verantwortlich'});
+      const hint=svg('title');hint.textContent='Verantwortlich: zum Ausfüllen doppelklicken';
+      field.append(hint,svg('rect',{x:region.x,y:region.y,width:region.w,height:region.h,rx:3,fill:'#fff',stroke:'#e1e1ea'}));wrapper.append(field);
+      txt('Verantwortlich: ',13,region.y,93,26,11,'#9b95a9');
+      txt(item.assignee||'',region.x,region.y,region.w,region.h,11,'#696378');
+      txt(item.due||'Kein Termin',13,h-29,w-25,26,11,'#9b95a9');return true;
+    }
     if(item.type==='timeline'){rect();const entries=item.entries||[],unit=(w-130)/Math.max(1,item.periods||6);txt(item.text||'Projekt-Zeitleiste',8,8,w-15,34,16,'#5e5972',true);for(let i=0;i<(item.periods||6);i++){txt(`W ${i+1}`,120+i*unit,45,unit,28,11,'#9992aa');wrapper.append(svg('line',{x1:130+i*unit,y1:72,x2:130+i*unit,y2:h-15,stroke:'#eeecf3'}));}entries.forEach((e,i)=>{const y=82+i*44;if(y+30>h)return;txt(e.title,6,y,116,32,12,'#827990');wrapper.append(svg('rect',{x:130+e.start*unit,y,width:Math.max(unit*.4,e.duration*unit-8),height:25,rx:4,fill:['#d6cef3','#c5dcf4','#c7e7d5'][i%3]}));});return true;}
-    if(item.type==='document'||item.type==='slide'){rect('#fff','#e2dfec',2);if(item.type==='document'){txt('DOKUMENT',15,12,w-30,30,10,'#aea5bc',true);txt(item.title||'Notizen',15,55,w-30,52,25,'#4e465f',true);txt(item.text||'Doppelklick zum Bearbeiten',15,115,w-30,h-135,item.fontSize||15,'#8a8097');}else{wrapper.append(svg('rect',{width:10,height:h,fill:item.accent||'#b9a5df'}));txt(item.title||'Eine neue Perspektive',w*.08,h*.2,w*.82,h*.3,30,'#524563',true);txt(item.text||'Deine Geschichte beginnt hier.',w*.08,h*.58,w*.8,h*.32,18,'#94879f');}return true;}
     return false;
   }
   function openPanel(name) {
@@ -602,7 +611,7 @@ function createCanvasBoardTools(api) {
     if(panel===name && !$('#feature-panel').hidden){closePanel();return;}
     if(state.editing)finishTextEdit(true);
     panel=name; $('#feature-panel').hidden=false;dom.shapePopover.hidden=true;
-    const titles={notes:'Haftnotizen',connections:'Linien & Verbindungen',drawing:'Freihand zeichnen',media:'Dateien & Medien',more:'Mehr Möglichkeiten',layers:'Frames & Ebenen',settings:'Board-Einstellungen'};
+    const titles={connections:'Linien & Verbindungen',drawing:'Freihand zeichnen',more:'Weitere Funktionen',layers:'Frames & Ebenen',settings:'Board-Einstellungen'};
     $('#feature-title').textContent=titles[name]||'Werkzeuge';$('#feature-eyebrow').hidden=name==='settings';$('#feature-eyebrow').textContent='DEIN CANVAS';renderPanel();
   }
   function closePanel() {panel='';$('#feature-panel').hidden=true;}
@@ -635,13 +644,6 @@ function createCanvasBoardTools(api) {
   }
   function renderPanel() {
     const c=content();c.replaceChildren();if(!state.board)return;
-    if(panel==='notes') {
-      intro('Wähle eine Farbe und ziehe auf der Arbeitsfläche die Größe deiner Notiz auf.');
-      c.append(api.createColorPalette([noteColor], color => { noteColor = color; setTool('note'); renderPanel(); }));
-      const g=grid();card('1:1','□',()=>{setTool('note');closePanel();},g);card('16:9','▭',()=>{setTool('note-wide');closePanel();},g);
-      label('Mehrere Notizen erstellen');const textarea=el('textarea','feature-field');textarea.placeholder='Eine Idee pro Zeile …\nNutzer besser verstehen\nOnboarding vereinfachen';textarea.setAttribute('aria-label','Eine Notiz pro Zeile');c.append(textarea);
-      button('Notizen erstellen',()=>{const lines=textarea.value.split('\n').map(t=>t.trim()).filter(Boolean).slice(0,100);if(!lines.length){textarea.focus();return;}const p=center(),cols=Math.min(lines.length,4),step=state.board.settings.snap?gridSize()*Math.ceil(180/gridSize()):180;insert(lines.map((t,i)=>note(t,p.x-cols*90+(i%cols)*step,p.y+Math.floor(i/cols)*step-80)));textarea.value='';toast(`${lines.length} Notizen eingefügt.`);},'wide-button primary-button');
-    }
     if(panel==='connections') {
       intro('Pfeile auf dem Canvas aufziehen. Anfang und Ende rasten am nächsten der acht Objekt-Anfasser ein und folgen ihm.');
       button('Pfeil zeichnen',()=>{setTool('arrow');closePanel();},'wide-button primary-button');
@@ -653,17 +655,11 @@ function createCanvasBoardTools(api) {
       label('Stiftfarbe');c.append(api.createColorPalette([drawColor], value => { drawColor = value; renderPanel(); }));label('Strichstärke');const width=field(drawWidth,'range');width.min=1;width.max=18;width.oninput=()=>{drawWidth=Number(width.value);};
       label('Symbole & Sticker');const emojis=el('div','emoji-grid');['💡','✨','❤️','👍','🎯','🚀','✅','⭐','🔥','👀','📌','🌱','☀️','🎉','🔧'].forEach(emoji=>button(emoji,()=>{setTool(`sticker:${emoji}`);closePanel();},'',emojis));c.append(emojis);
     }
-    if(panel==='media') {
-      intro('Bilder, Dokumente und Links – alles dort, wo es hingehört. Dateien kannst du auch auf das Board ziehen.');
-      button('Dateien hochladen',()=>$('#media-input').click(),'wide-button primary-button');
-      c.append(el('p','dialog-note','Bilder, PDF, Text und CSV · maximal 8 MB pro Datei. Bilder werden direkt auf dem Board angezeigt.'));
-      label('Weblinks');const url=field('');url.type='url';url.placeholder='https://…';url.setAttribute('aria-label','URL für die Linkkarte');
-      button('Linkkarte einfügen',()=>{let parsed;try{parsed=new URL(url.value);if(!['http:','https:'].includes(parsed.protocol))throw 0;}catch{toast('Bitte eine gültige HTTP- oder HTTPS-Adresse eingeben.','error');return;}pendingEmbedUrl=parsed.href;setTool('embed');closePanel();});
-      label('Strukturierte Inhalte');const g=grid();card('Dokument','▤',()=>addStructured('document'),g);card('Folie','▣',()=>addStructured('slide'),g);
-    }
     if(panel==='more') {
-      intro('Gib deinen Ideen Struktur – von der ersten Aufgabe bis zum nächsten Meilenstein.');const g=grid();for(const [kind,title,icon] of [['table','Tabelle','▦'],['kanban','Kanban','▥'],['task','Aufgabenkarte','☑'],['timeline','Zeitleiste','☷'],['document','Dokument','▤'],['slide','Folie','▣']])card(title,icon,()=>addStructured(kind),g);
-      button('Frames & Ebenen',()=>openPanel('layers'));button('Linien & Pfeile',()=>openPanel('connections'));button('Mehrere Haftnotizen erstellen',()=>openPanel('notes'));button('Mindmap erstellen',()=>addDiagram('mindmap'));button('Wireframebibliothek',()=>openPanel('wireframes'));button('Tastenkürzel anzeigen',shortcuts);
+      button('Bilder hochladen',()=>$('#image-input').click(),'wide-button primary-button');
+      c.append(el('p','dialog-note','PNG oder JPG/JPEG · maximal 2 MB pro Bild. Auch per Ziehen und Ablegen oder aus der Zwischenablage.'));
+      intro('Gib deinen Ideen Struktur – von der Sammlung bis zum nächsten Meilenstein.');const g=grid();for(const [kind,title,icon] of [['kanban','Kanban','▥'],['timeline','Zeitleiste','☷']])card(title,icon,()=>addStructured(kind),g);
+      button('Mindmap erstellen',()=>addDiagram('mindmap'));button('Tastenkürzel anzeigen',shortcuts);
     }
     if(panel==='layers') renderLayers();
     if(panel==='settings') {
@@ -673,7 +669,7 @@ function createCanvasBoardTools(api) {
       c.append(el('h3','panel-subtitle','Aktionen'));
       button('Neues, leeres Board',()=>{closePanel();createBoard();});button('Tastenkürzel',shortcuts);
       const exportButton=button('Board als PNG speichern',()=>api.exportBoardPng());exportButton.dataset.exportBoard='';
-      c.append(el('p','dialog-note','Deine Boards werden automatisch in diesem Browser gespeichert. Mit einem JSON-Export sicherst du Inhalte und hochgeladene Dateien.'));
+      c.append(el('p','dialog-note','Deine Boards werden automatisch in diesem Browser gespeichert. Mit einem JSON-Export sicherst du Inhalte und Bilder.'));
     }
   }
   function renderLayers() {
@@ -684,25 +680,25 @@ function createCanvasBoardTools(api) {
     for(const l of state.board.layers){const row=el('div',`layer-row ${activeLayer()===l.id?'active':''}`),eye=button(l.visible?'◉':'○',()=>commit(()=>{l.visible=!l.visible;state.selection=[];renderLayersRefresh();}),'',row);eye.title=l.visible?'Ebene ausblenden':'Ebene einblenden';eye.setAttribute('aria-label',`${l.name} ${l.visible?'ausblenden':'einblenden'}`);const name=el('input');name.value=l.name;name.setAttribute('aria-label','Ebenenname');name.onchange=()=>commit(()=>{l.name=name.value.trim()||'Ebene';});row.append(name);const pick=button('✓',()=>{currentLayer=l.id;renderPanel();},'',row);pick.title='Aktive Ebene';const lock=button(l.locked?'▣':'♧',()=>commit(()=>{l.locked=!l.locked;renderLayersRefresh();}),'',row);lock.title=l.locked?'Ebene entsperren':'Ebene sperren';lock.setAttribute('aria-label',`${l.name} ${l.locked?'entsperren':'sperren'}`);c.append(row);}
     button('+ Neue Ebene',()=>commit(()=>{const l={id:id(),name:`Ebene ${state.board.layers.length+1}`,visible:true,locked:false};state.board.layers.push(l);currentLayer=l.id;renderLayersRefresh();}));
     if(state.selection.length){label('Ausgewählte Objekte');button('In aktive Ebene verschieben',()=>updateSelected(e=>e.layerId=activeLayer()));button('Objekte entsperren',()=>commit(()=>chosen().forEach(e=>e.locked=false)));}
-    label('Objekte');const items=state.board.elements.filter(e=>e.type!=='connector').slice().reverse();for(const item of items.slice(0,150)){const row=el('div','layer-row');const b=button(item.text?.slice(0,25)||({image:'Bild',path:'Zeichnung',table:'Tabelle',kanban:'Kanban'}[item.type]||item.type),()=>{setSelection([item.id]);focusObject(item);},'layer-name',row);b.title='Objekt auswählen';const lock=button(locked(item)?'▣':'♧',()=>commit(()=>{item.locked=!item.locked;renderLayersRefresh();}),'',row);lock.title='Objekt sperren / entsperren';c.append(row);}
+    label('Objekte');const items=state.board.elements.filter(e=>supported(e)&&e.type!=='connector').slice().reverse();for(const item of items.slice(0,150)){const row=el('div','layer-row');const b=button(item.text?.slice(0,25)||({image:'Bild',path:'Zeichnung',table:'Tabelle',kanban:'Kanban'}[item.type]||item.type),()=>{setSelection([item.id]);focusObject(item);},'layer-name',row);b.title='Objekt auswählen';const lock=button(locked(item)?'▣':'♧',()=>commit(()=>{item.locked=!item.locked;renderLayersRefresh();}),'',row);lock.title='Objekt sperren / entsperren';c.append(row);}
   }
   function renderLayersRefresh(){if(panel==='layers')renderPanel();}
   function focusObject(item){const b=bounds(item);state.view.x=dom.workspace.clientWidth/2-(b.x+b.w/2)*state.view.zoom;state.view.y=dom.workspace.clientHeight/2-(b.y+b.h/2)*state.view.zoom;render();markChanged();}
   function focusFrame(f){if(!visible(f))return;state.view.zoom=clamp(Math.min((dom.workspace.clientWidth-180)/f.w,(dom.workspace.clientHeight-190)/f.h),.05,3);state.selection=[];focusObject(f);}
   function focusLink(){const key=new URLSearchParams(location.hash.slice(1)).get('frame');if(!key)return;const f=state.board?.elements.find(e=>e.id===key&&e.type==='frame');if(f)focusFrame(f);}
-  function dialog(title,build,save){const d=$('#content-dialog');if(d.open)d.close();$('#content-title').textContent=title;const fields=$('#content-fields');fields.replaceChildren();build(fields);d.onclose=()=>{if(d.returnValue==='save'){try{save();}catch(error){toast(error.message||'Inhalt konnte nicht übernommen werden.','error');}}fields.querySelectorAll('iframe').forEach(n=>n.remove());};d.returnValue='cancel';d.showModal();const first=fields.querySelector('input,textarea');first?.focus();}
-  function shortcuts(){dialog('Alles im Griff',c=>{for(const t of ['V · Auswählen     H · Verschieben','N · Haftnotiz     T · Text     S · Formen','P · Stift     L · Pfeil     F · Frame','Leertaste + Ziehen · Fläche verschieben','Alt + Mausrad · Zoom in 5-Prozentpunkt-Schritten','Strg/⌘ + Mausrad · Zoom in 10-Prozentpunkt-Schritten','1 · Alles anzeigen','Strg/⌘ + C / V / D · Kopieren / Einfügen / Duplizieren','Strg/⌘ + G · Gruppieren · mit Shift auflösen','Strg/⌘ + Z · Rückgängig     Entf · Löschen','Tab · Mindmap-Zweig ergänzen','Doppelklick · Inhalt bearbeiten'])c.append(el('p','dialog-note',t));},()=>{});}
+  function dialog(title,build,save){const d=$('#content-dialog');if(d.open)d.close();$('#content-title').textContent=title;const fields=$('#content-fields');fields.replaceChildren();build(fields);d.onclose=()=>{if(d.returnValue==='save'){try{save();}catch(error){toast(error.message||'Inhalt konnte nicht übernommen werden.','error');}}};d.returnValue='cancel';d.showModal();const first=fields.querySelector('input,textarea');first?.focus();}
+  function shortcuts(){dialog('Alles im Griff',c=>{for(const t of ['V · Auswählen     H · Verschieben','N · Haftnotiz     T · Text     S · Formen','P · Stift     L · Pfeil     F · Frame','W · Wireframebibliothek','Leertaste + Ziehen · Fläche verschieben','Alt + Mausrad · Zoom in 5-Prozentpunkt-Schritten','Strg/⌘ + Mausrad · Zoom in 10-Prozentpunkt-Schritten','1 · Alles anzeigen','Strg/⌘ + C / V / D · Kopieren / Einfügen / Duplizieren','Strg/⌘ + G · Gruppieren · mit Shift auflösen','Strg/⌘ + Z · Rückgängig     Entf · Löschen','Tab · Mindmap-Zweig ergänzen','Doppelklick · Inhalt bearbeiten'])c.append(el('p','dialog-note',t));},()=>{});}
   function structuredItem(kind) {
+    if (!structuredKinds.includes(kind)) return null;
     const item = shape(kind, 0, 0, 1, 1);
     if (kind === 'table') { item.cells = [['Aufgabe', 'Verantwortlich', 'Status'], ['', '', ''], ['', '', '']]; item.fontSize = 15; }
     if (kind === 'kanban') item.columns = [{ name: 'Zu erledigen', cards: [] }, { name: 'In Arbeit', cards: [] }, { name: 'Erledigt', cards: [] }];
     if (kind === 'task') Object.assign(item, { status: 'Offen', assignee: '', due: '' });
     if (kind === 'timeline') Object.assign(item, { text: 'Projekt-Zeitleiste', periods: 6, entries: [] });
-    if (kind === 'document') Object.assign(item, { title: '', text: '', fontSize: 16 });
-    if (kind === 'slide') Object.assign(item, { title: '', text: '', accent: '#bba4e4' });
     return item;
   }
   function addStructured(kind) {
+    if (!structuredKinds.includes(kind)) return;
     setTool(`structured:${kind}`);
     closePanel();
   }
@@ -802,7 +798,7 @@ function createCanvasBoardTools(api) {
       event.preventDefault();
       return true;
     }
-    const drawable = ['text', 'note', 'note-wide', 'pen', 'highlighter', 'line', 'arrow', 'connector', 'frame', 'embed'].includes(tool)
+    const drawable = ['text', 'note', 'note-wide', 'pen', 'highlighter', 'line', 'arrow', 'connector', 'frame'].includes(tool)
       || ['shape:', 'structured:', 'diagram:', 'template:', 'sticker:', 'wireframe:'].some(prefix => tool.startsWith(prefix));
     if (drawable) {
       let item;
@@ -829,10 +825,10 @@ function createCanvasBoardTools(api) {
           : tool.startsWith('shape:') ? tool.slice(6) : tool.startsWith('diagram:') ? 'frame' : tool;
         item = shape(type, 0, 0, 1, 1);
       }
+      if (!item) return false;
       if (item.type === 'path') Object.assign(item, { points: [[0, 0]], stroke: drawColor, strokeWidth: tool === 'highlighter' ? drawWidth * 6 : drawWidth, opacity: tool === 'highlighter' ? .35 : 1, fill: 'none' });
       if (item.type === 'edge') Object.assign(item, { arrow: tool === 'arrow', stroke: drawColor, strokeWidth: drawWidth });
       if (tool === 'frame') item.text = `Frame ${state.board.elements.filter(e => e.type === 'frame').length + 1}`;
-      if (tool === 'embed') Object.assign(item, { url: pendingEmbedUrl, text: displayHost(pendingEmbedUrl) });
       item.equalSides = ['circle', 'square', 'note-square'].includes(item.type);
       Object.assign(item, { x: item.type === 'connector' ? 0 : snap(p.x), y: item.type === 'connector' ? 0 : snap(p.y), w: 1, h: 1, layerId: activeLayer() });
       const historyBefore = { undo: [...state.undo], redo: [...state.redo] };
@@ -1020,6 +1016,7 @@ function createCanvasBoardTools(api) {
     const dx = point.x - item.x - item.w / 2, dy = point.y - item.y - item.h / 2;
     return { x: item.w / 2 + dx * Math.cos(angle) - dy * Math.sin(angle), y: item.h / 2 + dx * Math.sin(angle) + dy * Math.cos(angle) };
   }
+  function taskAssigneeRegion(item) { return {x:106,y:item.h-58,w:Math.max(1,item.w-119),h:26}; }
   function edit(item, point) {
     if (!editable()) return;
     if (item.type === 'group') return true;
@@ -1055,19 +1052,18 @@ function createCanvasBoardTools(api) {
       openObjectProperties(item);
       return true;
     }
-    if (item.type === 'task') return start(['text'], { x: 13, y: 39, w: item.w - 25, h: Math.max(40, item.h - 78) }, 17);
+    if (item.type === 'task') {
+      const region=taskAssigneeRegion(item);
+      if (point && p.x>=region.x && p.x<=region.x+region.w && p.y>=region.y && p.y<=region.y+region.h) {
+        beginTextEdit(item,{path:['assignee'],region,fontSize:11,alignX:'left',alignY:'top',label:'Verantwortlich',color:'#696378'});return true;
+      }
+      return start(['text'], { x: 13, y: 39, w: item.w - 25, h: Math.max(1, item.h - 106) }, 17);
+    }
     if (item.type === 'timeline') {
       const index = Math.floor((p.y - 82) / 44);
       if (p.y >= 82 && item.entries[index]) return start(['entries', index, 'title'], { x: 6, y: 82 + index * 44, w: 116, h: 34 }, 12);
       return start(['text'], { x: 8, y: 8, w: item.w - 15, h: 34 }, 16);
     }
-    if (item.type === 'document') return p.y < 110
-      ? start(['title'], { x: 15, y: 55, w: item.w - 30, h: 52 }, 25)
-      : start(['text'], { x: 15, y: 115, w: item.w - 30, h: Math.max(35, item.h - 135) }, item.fontSize || 15);
-    if (item.type === 'slide') return p.y < item.h * .55
-      ? start(['title'], { x: item.w * .08, y: item.h * .2, w: item.w * .82, h: item.h * .3 }, 30)
-      : start(['text'], { x: item.w * .08, y: item.h * .58, w: item.w * .8, h: item.h * .32 }, 18);
-    if (item.type === 'embed' || item.type === 'file') return start(['text'], { x: 10, y: 48, w: item.w - 20, h: 70 }, 19);
     if (item.type === 'image' || item.type === 'path') return true;
     return false;
   }
@@ -1137,22 +1133,8 @@ function createCanvasBoardTools(api) {
       button('+ Aufgabe', () => commit(() => { item.entries.push({ title: 'Neue Aufgabe', start: 0, duration: 1 }); item.h = Math.max(item.h, 100 + item.entries.length * 44); }), 'wide-button', c);
       if (item.entries.length) button('Letzte Aufgabe entfernen', () => commit(() => item.entries.pop()), 'wide-button', c);
     }
-    if (item.type === 'slide') {
-      label('Akzentfarbe', c); c.append(api.createColorPalette([item.accent || '#bba4e4'], value => updateSelected(e => e.accent = value), locked(item)));
-    }
-    if (item.type === 'document' || item.type === 'slide') button('Inhalt beschriften', () => edit(item, { x: item.x + item.w / 2, y: item.y + item.h * .8 }), 'wide-button', c);
-    if (item.type === 'embed') {
-      label('Adresse', c); const input = field(item.url || '', 'url', c);
-      input.onchange = () => { const url = safeUrl(input.value); if (url) updateSelected(e => e.url = url); else toast('Bitte eine gültige HTTP- oder HTTPS-Adresse eingeben.', 'error'); };
-      const a = el('a', 'wide-button', 'In neuem Tab öffnen'); a.href = safeUrl(item.url); a.target = '_blank'; a.rel = 'noopener noreferrer'; c.append(a);
-    }
-    if (item.type === 'file') {
-      const a = el('a', 'wide-button', 'Datei herunterladen'); a.href = safeFile(item.src); a.download = item.name || 'datei'; c.append(a);
-      if (item.mime === 'application/pdf') button('PDF öffnen', () => {
-        dialog(item.name || 'PDF', fields => { const iframe = el('iframe'); iframe.src = safeFile(item.src); iframe.title = item.name; iframe.style.cssText = 'width:100%;height:55vh;border:0'; fields.append(iframe); }, () => {});
-      }, 'wide-button', c);
-    }
   }
+
   function connectorProperties(item, c) {
     label('Linienfarbe', c);
     const color = field(item.stroke || '#35364d', 'color', c);
@@ -1269,28 +1251,42 @@ function createCanvasBoardTools(api) {
     button('Kopieren',()=>copySelection(),'wide-button',c);
     const first=selected[0];button(selected.every(locked)?'Entsperren':'Sperren',()=>commit(()=>{const value=!selected.every(locked);selected.forEach(e=>e.locked=value);renderLayersRefresh();}),'wide-button',c);
     if(first.type==='frame')button('Direktlink zum Frame kopieren',()=>copyFrameLink(first),'wide-button',c);
-    if(api.wireframes.owns(first)||['table','kanban','timeline','task','document','slide','embed','file'].includes(first.type))button('Inhalt & Eigenschaften',()=>openObjectProperties(first),'wide-button',c);
+    if(api.wireframes.owns(first)||['table','kanban','timeline','task'].includes(first.type))button('Inhalt & Eigenschaften',()=>openObjectProperties(first),'wide-button',c);
     const select=el('select','feature-field');state.board.layers.forEach(l=>{const o=el('option','',l.name);o.value=l.id;select.append(o);});select.value=first.layerId||'default';select.onchange=()=>updateSelected(e=>e.layerId=select.value);label('Ebene',c);c.append(select);
   }
   function align(mode){const items=chosen().filter(e=>!locked(e)&&e.type!=='connector');if(items.length<2){toast('Bitte mindestens zwei Objekte auswählen.');return;}const left=Math.min(...items.map(e=>e.x)),top=Math.min(...items.map(e=>e.y)),right=Math.max(...items.map(e=>e.x+e.w)),bottom=Math.max(...items.map(e=>e.y+e.h));
     commit(()=>{if(mode.startsWith('distribute')){if(items.length<3)return;const horizontal=mode==='distributeX',key=horizontal?'x':'y',size=horizontal?'w':'h',sorted=items.slice().sort((a,b)=>a[key]-b[key]),extent=horizontal?right-left:bottom-top,gap=(extent-items.reduce((s,e)=>s+e[size],0))/(items.length-1);let cursor=horizontal?left:top;sorted.forEach(e=>{e[key]=cursor;cursor+=e[size]+gap;});}else items.forEach(e=>{if(mode==='left')e.x=left;if(mode==='center')e.x=(left+right-e.w)/2;if(mode==='right')e.x=right-e.w;if(mode==='top')e.y=top;if(mode==='middle')e.y=(top+bottom-e.h)/2;if(mode==='bottom')e.y=bottom-e.h;});});
   }
   async function copyFrameLink(item){const url=new URL(location.href);url.hash=new URLSearchParams({board:state.board.id,frame:item.id}).toString();try{await navigator.clipboard.writeText(url.href);toast('Frame-Link kopiert. Öffnet dieses lokal gespeicherte Board.');}catch{dialog('Direktlink zum Frame',c=>{const input=field(url.href,'text',c);input.select();c.append(el('p','dialog-note','Dieser Link funktioniert im selben Browserprofil mit dem lokal gespeicherten Board.'));},()=>{});}}
-  function safeUrl(url){try{const u=new URL(url);return ['http:','https:'].includes(u.protocol)?u.href:'';}catch{return '';}}
-  function displayHost(url){try{return new URL(url).hostname.replace(/^www\./,'');}catch{return 'Verknüpfter Inhalt';}}
-  function safeMedia(src){return typeof src==='string'&&/^data:image\/(png|jpeg|jpg|webp|gif|avif);base64,[a-z0-9+/=\s]+$/i.test(src)?src:'';}
-  function safeFile(src){return typeof src==='string'&&/^data:(application\/pdf|text\/(plain|markdown|csv))(;charset=[a-z0-9-]+)?;base64,[a-z0-9+/=\s]*$/i.test(src)?src:'';}
-  async function importMedia(files,position=center()){
+  function safeMedia(src) {
+    if (typeof src!=='string') return '';
+    const match=src.match(/^data:image\/(?:png|jpeg|jpg);base64,([a-z0-9+/]+={0,2})$/i);
+    if (!match) return '';
+    const payload=match[1],bytes=Math.floor(payload.length*3/4)-(payload.endsWith('==')?2:payload.endsWith('=')?1:0);
+    return bytes<=MAX_IMAGE_BYTES?src:'';
+  }
+  async function importImages(files,position=center()) {
     if (!editable()) return;
-    const items=[],placementStep=state.board.settings.snap?gridSize()*Math.ceil(30/gridSize()):30;for(const [i,file]of [...files].entries()){
-      if(file.size>8*1024*1024){toast(`${file.name}: maximal 8 MB pro Datei.`,'error');continue;}
-      try{const src=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
-        if(file.type.startsWith('image/')){if(!safeMedia(src)){toast(`${file.name}: PNG, JPEG, GIF, WebP oder AVIF verwenden.`,'error');continue;}const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=src;});const scale=Math.min(1,600/img.naturalWidth,450/img.naturalHeight);items.push({...shape('image',position.x+i*placementStep,position.y+i*placementStep,img.naturalWidth*scale,img.naturalHeight*scale),src,name:file.name});}
-        else if(/\.(txt|md|csv)$/i.test(file.name)){const text=await file.text();if(file.name.endsWith('.csv')){const lines=text.trim().split(/\r?\n/).slice(0,30),delimiter=lines[0]?.includes(';')?';':',',cells=lines.map(l=>l.split(delimiter).slice(0,10));const cols=Math.max(...cells.map(r=>r.length));cells.forEach(r=>{while(r.length<cols)r.push('');});items.push({...shape('table',position.x,position.y,Math.max(300,cols*150),cells.length*45),cells});}else items.push({...shape('document',position.x,position.y,420,540,text),title:file.name,fontSize:15});}
-        else if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){const normalized=String(src).replace(/^data:[^;]+;/,'data:application/pdf;');items.push({...shape('file',position.x+i*placementStep,position.y+i*placementStep,300,180,file.name),name:file.name,mime:'application/pdf',src:normalized});}
-        else toast(`${file.name}: Dateiformat nicht unterstützt.`,'error');
-      }catch{toast(`${file.name} konnte nicht gelesen werden.`,'error');}
-    }if(items.length){insert(items);toast(`${items.length} Datei${items.length===1?'':'en'} eingefügt.`);}
+    const items=[],placementStep=state.board.settings.snap?gridSize()*Math.ceil(30/gridSize()):30;
+    for (const [i,file] of [...files].entries()) {
+      if (file.size>MAX_IMAGE_BYTES) { toast(`${file.name}: maximal 2 MB pro Bild.`,'error'); continue; }
+      if (!/\.(png|jpe?g)$/i.test(file.name)) { toast(`${file.name}: nur PNG- oder JPG-Bilder sind erlaubt.`,'error'); continue; }
+      try {
+        const bytes=new Uint8Array(await file.slice(0,8).arrayBuffer());
+        const png=[137,80,78,71,13,10,26,10].every((value,index)=>bytes[index]===value);
+        const jpeg=bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
+        const type=png?'image/png':jpeg?'image/jpeg':'';
+        if (!type || png!==/\.png$/i.test(file.name)) { toast(`${file.name}: keine gültige PNG- oder JPG-Datei.`,'error'); continue; }
+        const src=await new Promise((resolve,reject)=>{
+          const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);
+          reader.readAsDataURL(new Blob([file],{type}));
+        });
+        const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('Ungültiges Bild'));img.src=src;});
+        const scale=Math.min(1,600/img.naturalWidth,450/img.naturalHeight);
+        items.push({...shape('image',position.x+i*placementStep,position.y+i*placementStep,img.naturalWidth*scale,img.naturalHeight*scale),src,name:file.name});
+      } catch { toast(`${file.name} konnte nicht als Bild gelesen werden.`,'error'); }
+    }
+    if(items.length){insert(items);toast(`${items.length} Bild${items.length===1?'':'er'} eingefügt.`);}
   }
   function miniRender(){
     const mini=$('#minimap'),hidden=mini.hasAttribute('hidden');
@@ -1324,6 +1320,7 @@ function createCanvasBoardTools(api) {
   function copySelection(){clipboard=clone(chosen());const keys=new Set();walkTagElements(clipboard,item=>keys.add(item.id));clipboard.push(...clone(state.board.elements.filter(e=>e.type==='connector'&&!keys.has(e.id)&&keys.has(e.fromId)&&keys.has(e.toId))));if(clipboard.length)toast('Auswahl kopiert. Mit Strg/⌘ + V einfügen.');}
   function key(event){const mod=event.ctrlKey||event.metaKey,k=event.key.toLowerCase();
     if(presentation!==-1){if(k==='escape')stopPresentation();else if(['arrowright','arrowdown',' '].includes(k))present(1);else if(['arrowleft','arrowup'].includes(k))present(-1);else return false;event.preventDefault();return true;}
+    if(!mod&&!event.altKey&&k==='w'){event.preventDefault();openPanel('wireframes');return true;}
     if(mod&&k==='c'&&state.selection.length){copySelection();event.preventDefault();return true;}
     if(mod&&k==='a'){state.selection=selectionIds(state.board.elements.filter(e=>visible(e)&&!locked(e)&&e.type!=='connector').map(e=>e.id),true);render();event.preventDefault();return true;}
     if(mod&&k==='v'&&clipboard.length){duplicate(clipboard);event.preventDefault();return true;}
@@ -1347,13 +1344,13 @@ function createCanvasBoardTools(api) {
     return false;
   }
   function toolChanged(tool) {
-    if (['note','note-wide','arrow','line','connector'].includes(tool)) { closePanel(); dom.shapePopover.hidden = true; }
+    if (['note','note-wide','arrow','line','connector','structured:table','structured:task'].includes(tool)) { closePanel(); dom.shapePopover.hidden = true; }
     if (tool !== 'connector') connectFrom = null;
     $$('.tool-button').forEach(button => {
       if (button.dataset.panel === 'wireframes') {
         button.classList.toggle('active', !dom.library.hidden);
         button.setAttribute('aria-expanded', String(!dom.library.hidden));
-      } else if (button.dataset.panel) button.classList.toggle('active', ({ notes: ['note','note-wide'], connections: ['connector','line','arrow'], drawing: ['pen','highlighter','eraser'] }[button.dataset.panel] || []).includes(tool));
+      } else if (button.dataset.panel) button.classList.toggle('active', ({ connections: ['connector','line','arrow'], drawing: ['pen','highlighter','eraser'] }[button.dataset.panel] || []).includes(tool));
     });
     $$('.library-card', dom.libraryList).forEach(button => button.classList.toggle('active', tool === `wireframe:${button.dataset.wireframeKind}`));
   }
@@ -1367,8 +1364,6 @@ function createCanvasBoardTools(api) {
     if(item.type==='connector'){for(const key of ['fromPoint','toPoint'])if(item[key]!==undefined&&(!item[key]||!Number.isFinite(item[key].x)||!Number.isFinite(item[key].y)||Math.abs(item[key].x)>1e7||Math.abs(item[key].y)>1e7))throw new Error('Ungültiger Pfeilendpunkt.');}
     item.rotation=Number(item.rotation)||0;item.strokeWidth=clamp(Number(item.strokeWidth)||1.5,0,30);
     if(item.type==='image'&&!safeMedia(item.src))throw new Error('Das Board enthält ein ungültiges Bild.');
-    if(item.type==='file'&&!safeFile(item.src))throw new Error('Das Board enthält eine ungültige Datei.');
-    if(item.type==='embed'&&!safeUrl(item.url))throw new Error('Das Board enthält eine ungültige Webadresse.');
     if(item.type==='path'&&(!Array.isArray(item.points)||item.points.length>50000||item.points.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite))))throw new Error('Ungültiger Zeichenpfad.');
     if(item.type==='table'&&(!Array.isArray(item.cells)||!item.cells.length||item.cells.length>100||item.cells.some(r=>!Array.isArray(r)||!r.length||r.length>20||r.some(c=>typeof c!=='string'))||item.cells.some(r=>r.length!==item.cells[0].length)))throw new Error('Ungültige Tabelle.');
     if(item.type==='table'&&item.columnWidths!==undefined&&(!Array.isArray(item.columnWidths)||item.columnWidths.length!==item.cells[0].length||item.columnWidths.some(width=>!Number.isFinite(width)||width<=0||width>1e7)))throw new Error('Ungültige Tabellenspaltenbreiten.');
@@ -1402,14 +1397,14 @@ function createCanvasBoardTools(api) {
     $('#minimap-toggle').onclick=()=>{$('#minimap').toggleAttribute('hidden');miniRender();};
     $('#minimap').addEventListener('pointerdown',event=>{if(!minimapBounds)return;const rect=event.currentTarget.getBoundingClientRect(),p=minimapBounds,x=(event.clientX-rect.left)*200/rect.width,y=(event.clientY-rect.top)*120/rect.height;state.view.x=dom.workspace.clientWidth/2-((x-p.ox)/p.scale+p.minX)*state.view.zoom;state.view.y=dom.workspace.clientHeight/2-((y-p.oy)/p.scale+p.minY)*state.view.zoom;render();markChanged();});
     $('#fullscreen-button').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{toast('Vollbild wird in dieser Vorschau nicht unterstützt.');}};
-    $('#media-input').onchange=event=>{importMedia(event.target.files);event.target.value='';};
-    dom.workspace.addEventListener('dragover',event=>{if(event.dataTransfer?.types.includes('Files'))event.preventDefault();});dom.workspace.addEventListener('drop',event=>{if(event.dataTransfer?.files.length){event.preventDefault();importMedia(event.dataTransfer.files,worldPoint(screenPoint(event)));}});
-    document.addEventListener('paste',event=>{if(api.uml.isOpen()||$('#profile-dialog').open)return;if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||document.activeElement.isContentEditable||$('#content-dialog').open)return;if(event.clipboardData?.files.length){event.preventDefault();importMedia(event.clipboardData.files);}else if(!clipboard.length){const text=event.clipboardData?.getData('text/plain');if(text?.trim()){event.preventDefault();const p=center();insert(note(text.slice(0,5000),p.x-80,p.y-80));}}});
+    $('#image-input').onchange=event=>{importImages(event.target.files);event.target.value='';};
+    dom.workspace.addEventListener('dragover',event=>{if(event.dataTransfer?.types.includes('Files'))event.preventDefault();});dom.workspace.addEventListener('drop',event=>{if(event.dataTransfer?.files.length){event.preventDefault();importImages(event.dataTransfer.files,worldPoint(screenPoint(event)));}});
+    document.addEventListener('paste',event=>{if(api.uml.isOpen()||$('#profile-dialog').open)return;if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||document.activeElement.isContentEditable||$('#content-dialog').open)return;if(event.clipboardData?.files.length){event.preventDefault();importImages(event.clipboardData.files);}else if(!clipboard.length){const text=event.clipboardData?.getData('text/plain');if(text?.trim()){event.preventDefault();const p=center();insert(note(text.slice(0,5000),p.x-80,p.y-80));}}});
     const toolbar=$('.context-toolbar');for(const [kind,text,glyph]of[['arrange','Ausrichten & Verteilen','☷'],['tags','Tags','♧'],['content','Inhalt & Eigenschaften','▤']]){const b=el('button','context-tool-button',glyph);b.type='button';b.dataset.flyout=kind;b.title=text;b.setAttribute('aria-label',text);toolbar.append(b);}
     $('#present-button').onclick=()=>present();$('#next-frame').onclick=()=>present(1);$('#previous-frame').onclick=()=>present(-1);$('#stop-presentation').onclick=stopPresentation;
     dom.canvas.addEventListener('contextmenu',event=>{event.preventDefault();const key=event.target.closest('[data-element-id]')?.dataset.elementId;if(key){state.selection=[key];state.contextFlyout=null;renderSelectionMenu();}});
     window.addEventListener('hashchange',()=>{const params=new URLSearchParams(location.hash.slice(1));const boardId=params.get('board');if(boardId&&boardId!==state.board?.id){const board=state.boards.find(b=>b.id===boardId);if(board)api.loadBoard(board.id);}focusLink();});
     window.addEventListener('pagehide',()=>{if(state.board)api.saveNow();});
   }
-  return { setup, seed, draw, decorate, visible, locked, activeLayer, snap, bounds, moveMembers, duplicate, render:renderExtras, context, moreContext, begin, move, end, touchDown, touchMove, touchEnd, edit, key, toolChanged, closePanel, validate, validateLayers, normalizeBoardTags, validateBoardTags, focusLink, openObjectProperties, connectionAnchors: connectorSides, endpoints, groupPoint, objectAnchor, connectionTarget, connectorSelection, memberSelection, tableSelection, tableWidths, tableHeaderFill, tableLayout, tableCellRegion, textLayout, fitContentHeights, frameAtPoint, selectFrameBackground, selectedFrameAtPoint, frameContains, selectionIds, selectionRoots, initializeFrameMembership, refreshFrameMembership, movementMembers, selectedMembers, movementSnapshot, movementOrigin, snappedTranslation, snapPlacement, gridSettings, gridSize, translateItem, fixedAspect, normalizeNoteFormats, setObjectDimension };
+  return { setup, seed, draw, decorate, supported, visible, locked, activeLayer, snap, bounds, moveMembers, duplicate, render:renderExtras, context, moreContext, begin, move, end, touchDown, touchMove, touchEnd, edit, key, toolChanged, closePanel, validate, validateLayers, normalizeBoardTags, validateBoardTags, focusLink, openObjectProperties, connectionAnchors: connectorSides, endpoints, groupPoint, objectAnchor, connectionTarget, connectorSelection, memberSelection, tableSelection, tableWidths, tableHeaderFill, tableLayout, tableCellRegion, textLayout, fitContentHeights, frameAtPoint, selectFrameBackground, selectedFrameAtPoint, frameContains, selectionIds, selectionRoots, initializeFrameMembership, refreshFrameMembership, movementMembers, selectedMembers, movementSnapshot, movementOrigin, snappedTranslation, snapPlacement, gridSettings, gridSize, translateItem, fixedAspect, normalizeNoteFormats, setObjectDimension };
 }

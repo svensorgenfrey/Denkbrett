@@ -35,9 +35,9 @@ body{background:#f7f8fa}
 .workspace[data-grid="none"]{background-image:none}
 .tool-rail{position:absolute;z-index:20;left:0;top:var(--header-height);bottom:0;transform:none;width:54px;height:auto;flex:none;padding:7px 5px;border-right:1px solid #e8e8ec;border-radius:0;gap:0}
 .tool-group{gap:3px;width:100%;flex:none}
-.tool-button{width:42px;height:42px;border-radius:6px;color:#41414f}
+.tool-button{width:42px;height:42px;border:1px solid transparent;border-radius:6px;color:#41414f}
 .tool-button svg{width:23px;height:23px;stroke-width:1.55}
-.tool-button.active{background:#e9edff;color:#4262ff}
+.tool-button.active{background:#e9edff;color:#4262ff;border-color:#173b87}
 .tool-button:hover{background:#f0f1f8;color:#4262ff}
 .rail-separator{width:25px;margin:3px auto;background:#e9e9ef}
 .tool-button[data-tool="select"] svg{fill:#fff;stroke:currentColor}
@@ -274,7 +274,7 @@ button[hidden]{display:none!important}
 }
 
 
-.canvas[data-tool="note"],.canvas[data-tool="note-wide"],.canvas[data-tool="embed"],.canvas[data-tool^="structured:"],.canvas[data-tool^="diagram:"],.canvas[data-tool^="template:"],.canvas[data-tool^="sticker:"]{cursor:crosshair}
+.canvas[data-tool="note"],.canvas[data-tool="note-wide"],.canvas[data-tool^="structured:"],.canvas[data-tool^="diagram:"],.canvas[data-tool^="template:"],.canvas[data-tool^="sticker:"]{cursor:crosshair}
 .canvas[data-tool="text"]{cursor:crosshair}
 .partial-text-editing{cursor:text}
 
