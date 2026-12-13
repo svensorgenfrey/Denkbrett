@@ -39,9 +39,6 @@
     contextSelectionKey: ''
   };
 
-  let sharing = null;
-  const canEditBoard = (board = state.board) => !board?.drive || !!sharing?.canEdit(board);
-
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
   const dom = {
@@ -186,6 +183,12 @@
     try {
       state.db = await openDatabase();
       state.boards = await dbRequest('boards', 'readonly', store => store.getAll());
+      // Retain existing local copies and IDs; discard obsolete synchronization metadata.
+      for (const board of state.boards) {
+        if (!Object.hasOwn(board, 'drive')) continue;
+        delete board.drive;
+        await dbRequest('boards', 'readwrite', store => store.put(board));
+      }
       if (!state.boards.length) {
         const first = newBoard('Produktstrategie');
         features.seed(first);
@@ -207,19 +210,13 @@
       state.boards = [fallback];
       loadBoard(fallback.id, false);
     }
-    sharing?.prepareRequestedBoard();
     await userProfile.load();
-    await sharing?.init();
     setupLibrary();
     setupObservers();
     render();
   }
 
   function loadBoard(boardId, persistSetting = true) {
-    if (state.board?.id !== boardId && sharing?.isEditing()) {
-      sharing.leave().then(() => loadBoard(boardId, persistSetting)).catch(error => toast(error.message, 'error'));
-      return;
-    }
     if (state.editing && state.board?.id !== boardId) finishTextEdit(true);
     if (state.board && state.board.id !== boardId && state.db) {
       clearTimeout(state.saveTimer);
@@ -245,7 +242,6 @@
     updateHistoryButtons();
     render();
     if (persistSetting && state.db) setSetting('lastBoardId', state.board.id).catch(() => {});
-    sharing?.boardChanged();
   }
   function resetViewOrigin() {
     state.view.x = dom.workspace.clientWidth / 2;
@@ -258,11 +254,10 @@
   }
   function markChanged() {
     if (!state.board) return;
-    if (canEditBoard() && userProfile.trackChanges()) userProfile.refreshBadges();
-    if (canEditBoard()) state.board.updatedAt = new Date().toISOString();
+    if (userProfile.trackChanges()) userProfile.refreshBadges();
+    state.board.updatedAt = new Date().toISOString();
     state.board.view = { ...state.view };
-    sharing?.changed();
-    setSaveStatus('saving', state.board.drive ? 'Lokal sichern …' : 'Speichert …');
+    setSaveStatus('saving', 'Speichert …');
     clearTimeout(state.saveTimer);
     state.saveTimer = setTimeout(saveNow, 350);
   }
@@ -272,8 +267,7 @@
       const local = state.boards.find(board => board.id === snapshot.id);
       if (local && local !== state.board && local.updatedAt === snapshot.updatedAt) Object.assign(local, snapshot);
       if (state.board?.id === snapshot.id && state.board.updatedAt === snapshot.updatedAt) {
-        if (state.board.drive) sharing?.renderStatus();
-        else setSaveStatus('saved', 'Gespeichert');
+        setSaveStatus('saved', 'Gespeichert');
       }
     }).catch(error => {
       if (state.board?.id === snapshot.id) setSaveStatus('error', 'Speicherfehler');
@@ -286,7 +280,7 @@
     return queueSaveSnapshot(clone(state.board));
   }
   function pushHistory() {
-    if (!state.board || !canEditBoard()) return;
+    if (!state.board) return;
     userProfile.prepareChanges();
     state.undo.push(JSON.stringify({ elements: state.board.elements, layers: state.board.layers, settings: state.board.settings, tagDefinitions: state.board.tagDefinitions || [] }));
     if (state.undo.length > state.historyLimit) state.undo.shift();
@@ -298,7 +292,6 @@
     $('#redo-button').disabled = !state.redo.length;
   }
   function undo() {
-    if (!canEditBoard()) return;
     if (!state.undo.length) return;
     state.redo.push(JSON.stringify({ elements: state.board.elements, layers: state.board.layers, settings: state.board.settings, tagDefinitions: state.board.tagDefinitions || [] }));
     Object.assign(state.board, JSON.parse(state.undo.pop()));
@@ -307,7 +300,6 @@
     updateHistoryButtons(); render(); markChanged();
   }
   function redo() {
-    if (!canEditBoard()) return;
     if (!state.redo.length) return;
     state.undo.push(JSON.stringify({ elements: state.board.elements, layers: state.board.layers, settings: state.board.settings, tagDefinitions: state.board.tagDefinitions || [] }));
     Object.assign(state.board, JSON.parse(state.redo.pop()));
@@ -577,7 +569,6 @@
     }
   }
   function moveGesture(event) {
-    if (!canEditBoard() && state.gesture && !['pan', 'marquee'].includes(state.gesture.type)) { state.gesture = null; return; }
     if (features.touchMove(event)) return;
     if (features.move(event)) return;
     const gesture = state.gesture;
@@ -668,7 +659,6 @@
     item.x = features.snap(x); item.y = features.snap(y); item.w = Math.max(24, features.snap(w)); item.h = Math.max(24, features.snap(h));
   }
   function createConnectedSticky(sourceId, side) {
-    if (!canEditBoard()) return;
     const source = state.board.elements.find(item => item.id === sourceId);
     if (!source || !['note-square', 'note'].includes(source.type)) return false;
     const spacing = 56;
@@ -693,7 +683,6 @@
     return true;
   }
   function endGesture(event) {
-    if (!canEditBoard() && state.gesture && !['pan', 'marquee'].includes(state.gesture.type)) { state.gesture = null; render(); return; }
     features.touchEnd(event);
     if (features.end(event)) return;
     const gesture = state.gesture;
@@ -757,7 +746,6 @@
   }
 
   function addShape(type, noteKind) {
-    if (!canEditBoard()) return;
     const center = worldPoint({ x: dom.workspace.clientWidth / 2, y: dom.workspace.clientHeight / 2 });
     let item;
     if (type === 'note' || noteKind) {
@@ -778,7 +766,6 @@
     render(); markChanged();
   }
   function addTemplate(template, dropPoint = null) {
-    if (!canEditBoard()) return;
     if (!dropPoint) { setTool(`template:${template.id}`); dom.library.hidden = true; return; }
     const center = dropPoint || worldPoint({ x: dom.workspace.clientWidth / 2, y: dom.workspace.clientHeight / 2 });
     const availableWidth = Math.max(120, dom.workspace.clientWidth - 56);
@@ -801,7 +788,6 @@
     toast(`${template.name} eingefügt.`, 'success');
   }
   function placeWireframe(kind, point) {
-    if (!canEditBoard()) return;
     const item = wireframes.create(kind); if (!item) return;
     if (state.editing) finishTextEdit(true);
     pushHistory(); item.x = point.x; item.y = point.y; item.layerId = features.activeLayer();
@@ -811,7 +797,6 @@
   }
 
   function setTool(tool) {
-    if (!canEditBoard() && !['select', 'hand'].includes(tool)) return;
     if (state.editing) finishTextEdit(true);
     state.tool = tool;
     dom.canvas.dataset.tool = tool;
@@ -824,7 +809,6 @@
     render();
   }
   function updateSelected(updater, history = true) {
-    if (!canEditBoard()) return;
     const selected = state.board.elements.filter(item => state.selection.includes(item.id) && !features.locked(item));
     if (!selected.length) return;
     if (history) pushHistory();
@@ -833,7 +817,6 @@
     render(); markChanged();
   }
   function reorder(direction) {
-    if (!canEditBoard()) return;
     const items = state.board.elements, chosen = new Set(items.filter(item => state.selection.includes(item.id) && !features.locked(item)).map(item => item.id));
     if (!chosen.size) return;
     pushHistory();
@@ -850,7 +833,6 @@
   }
   function duplicateSelected() { features.duplicate(); }
   function deleteSelected() {
-    if (!canEditBoard()) return;
     if (!state.selection.length) return;
     const roots = features.selectionRoots(state.board.elements.filter(item => state.selection.includes(item.id)));
     const members = features.selectedMembers(roots.filter(item => !features.locked(item)));
@@ -875,7 +857,6 @@
     render(); markChanged();
   }
   function groupSelected() {
-    if (!canEditBoard()) return;
     const selected = state.board.elements.filter(item => state.selection.includes(item.id));
     if (selected.length < 2) return;
     const members = features.movementMembers(selected);
@@ -913,7 +894,6 @@
     render(); markChanged();
   }
   function ungroupSelected() {
-    if (!canEditBoard()) return;
     if (state.selection.length !== 1) return;
     const group = state.board.elements.find(item => item.id === state.selection[0] && item.type === 'group');
     if (!group || features.locked(group)) return;
@@ -947,7 +927,6 @@
   }
 
   function renderSelectionMenu() {
-    if (!canEditBoard()) { dom.contextMenu.hidden = true; dom.contextFlyout.hidden = true; return; }
     const selected = state.board.elements.filter(item => state.selection.includes(item.id));
     const selectionKey = selected.map(item => item.id).join('|');
     if (selectionKey !== state.contextSelectionKey) {
@@ -1333,7 +1312,6 @@
     return editor.value.replace(/\r/g, '');
   }
   function beginTextEdit(item, options = {}) {
-    if (!canEditBoard()) return;
     if (item.type === 'group') return;
     if (item.uml) { uml.open(item); return; }
     if (features.locked(item)) return;
@@ -1485,7 +1463,7 @@
     for (const board of boards) {
       const card = element('div', `board-card${board.id === state.board?.id ? ' current' : ''}`);
       const art = element('div', 'board-card-art');
-      const copy = element('div', 'board-card-copy'); copy.append(element('strong', '', board.name), element('small', '', `${board.drive ? "Google Drive" : "Lokal"} · Bearbeitet ${formatDate(board.updatedAt)}`));
+      const copy = element('div', 'board-card-copy'); copy.append(element('strong', '', board.name), element('small', '', `Lokal · Bearbeitet ${formatDate(board.updatedAt)}`));
       const actions = element('div', 'board-card-actions');
       if (board.id === state.board?.id) actions.append(element('span', 'board-current-label', 'Offen'));
       const rename = element('button', '', '✎'); rename.type = 'button'; rename.title = 'Umbenennen'; rename.addEventListener('click', event => { event.stopPropagation(); renameBoard(board); });
@@ -1527,7 +1505,6 @@
     toast('Neues Board erstellt.', 'success');
   }
   function renameBoard(board) {
-    if (!canEditBoard(board)) { toast('Zum Umbenennen zuerst die Bearbeitung starten.'); return; }
     const name = window.prompt('Neuer Boardname:', board.name);
     if (name === null) return;
     const trimmed = name.trim().slice(0, 80);
@@ -1535,18 +1512,16 @@
     board.name = trimmed; board.updatedAt = new Date().toISOString();
     if (state.board.id === board.id) dom.boardTitle.textContent = trimmed;
     saveBoardDirect(board);
-    if (board.drive) { sharing.changed(); markChanged(); }
     renderBoardList();
   }
   async function duplicateBoard(board) {
-    const copy = clone(board); delete copy.drive; copy.id = id(); copy.name = `${board.name} (Kopie)`; copy.createdAt = new Date().toISOString(); copy.updatedAt = copy.createdAt;
+    const copy = clone(board); copy.id = id(); copy.name = `${board.name} (Kopie)`; copy.createdAt = new Date().toISOString(); copy.updatedAt = copy.createdAt;
     state.boards.push(copy);
     await saveBoardDirect(copy); loadBoard(copy.id); closeBoards();
     toast('Board dupliziert.', 'success');
   }
   async function deleteBoard(board) {
-    if (board.drive && sharing?.isEditing()) { toast('Bitte die Bearbeitung zuerst beenden.'); return; }
-    if (!window.confirm(`„${board.name}“${board.drive ? " aus diesem Browser entfernen? Die Datei in Google Drive bleibt erhalten." : " wirklich löschen?"} Das kann nicht rückgängig gemacht werden.`)) return;
+    if (!window.confirm(`„${board.name}“ wirklich löschen? Das kann nicht rückgängig gemacht werden.`)) return;
     state.boards = state.boards.filter(item => item.id !== board.id);
     if (state.db) await dbRequest('boards', 'readwrite', store => store.delete(board.id));
     if (!state.boards.length) {
@@ -1556,10 +1531,10 @@
     if (state.board.id === board.id) loadBoard(state.boards[0].id);
     renderBoardList(); toast('Board gelöscht.', 'success');
   }
-  async function saveBoardDirect(board, strict = false) {
-    if (!state.db) { if (strict) throw new Error('Lokaler Speicher nicht verfügbar.'); return; }
+  async function saveBoardDirect(board) {
+    if (!state.db) return;
     try { await dbRequest('boards', 'readwrite', store => store.put(clone(board))); }
-    catch (error) { toast(`Board konnte nicht gespeichert werden: ${error.message}`, 'error'); if (strict) throw error; }
+    catch (error) { toast(`Board konnte nicht gespeichert werden: ${error.message}`, 'error'); }
   }
 
   function downloadJson(payload, filename) {
@@ -1580,8 +1555,7 @@
     downloadJson(payload, 'folio-boards-backup.json');
     toast(`${state.boards.length} Boards exportiert.`, 'success');
   }
-  function validateBoard(input, options = {}) {
-    const preserveIds = options?.preserveIds === true;
+  function validateBoard(input) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Die Datei enthält kein gültiges Board.');
     if (!Array.isArray(input.elements)) throw new Error('Im Board fehlen die Objekte.');
     if (input.elements.length > 20000) throw new Error('Das Board enthält mehr als 20.000 Objekte.');
@@ -1602,8 +1576,7 @@
         item.lastEditedBy = userProfile.normalizeName(item.lastEditedBy);
       }
       const previousId = item.id;
-      if (preserveIds && (typeof previousId !== 'string' || !previousId || importedIds.has(previousId))) throw new Error('Ungültige oder doppelte Objekt-ID.');
-      item.id = preserveIds ? previousId : id();
+      item.id = id();
       if (typeof previousId === 'string') importedIds.set(previousId, item.id);
       item.x = Number(item.x); item.y = Number(item.y); item.w = Math.max(1, Number(item.w) || (item.type === 'line' ? Math.abs(Number(item.x2) - Number(item.x1)) : 1)); item.h = Math.max(1, Number(item.h) || (item.type === 'line' ? Math.abs(Number(item.y2) - Number(item.y1)) : 1));
       item.fill = safeFill(item.fill, item.type === 'group' ? 'transparent' : '#cdd1d5'); item.stroke = safeFill(item.stroke, 'none');
@@ -1648,8 +1621,7 @@
     input.elements = remapConnections(input.elements);
     features.initializeFrameMembership(input.elements);
     const now = new Date().toISOString();
-    if (preserveIds && (typeof input.id !== 'string' || !input.id)) throw new Error('Ungültige Board-ID.');
-    return { id: preserveIds ? input.id : id(), name: String(input.name || 'Importiertes Board').trim().slice(0, 80) || 'Importiertes Board', createdAt: preserveIds ? input.createdAt : now, updatedAt: preserveIds ? input.updatedAt : now, schemaVersion: 1, view: { x: Number(input.view?.x) || 0, y: Number(input.view?.y) || 0, zoom: clamp(Number(input.view?.zoom) || 1, MIN_ZOOM, MAX_ZOOM) }, elements: input.elements, tagDefinitions: input.tagDefinitions, layers: features.validateLayers(input.layers), settings: features.gridSettings(input.settings) };
+    return { id: id(), name: String(input.name || 'Importiertes Board').trim().slice(0, 80) || 'Importiertes Board', createdAt: now, updatedAt: now, schemaVersion: 1, view: { x: Number(input.view?.x) || 0, y: Number(input.view?.y) || 0, zoom: clamp(Number(input.view?.zoom) || 1, MIN_ZOOM, MAX_ZOOM) }, elements: input.elements, tagDefinitions: input.tagDefinitions, layers: features.validateLayers(input.layers), settings: features.gridSettings(input.settings) };
   }
   async function importFile(file) {
     try {
@@ -1754,7 +1726,7 @@
     if (mod && event.key.toLowerCase() === 'z') { event.preventDefault(); event.shiftKey ? redo() : undo(); return; }
     if (mod && event.key.toLowerCase() === 'y') { event.preventDefault(); redo(); return; }
     if (mod && event.key.toLowerCase() === 'd') { event.preventDefault(); duplicateSelected(); return; }
-    if (mod && event.key.toLowerCase() === 's') { event.preventDefault(); clearTimeout(state.saveTimer); saveNow(); if (state.board.drive) sharing?.flush().catch(error => toast(error.message, 'error')); else toast('Board gespeichert.', 'success'); return; }
+    if (mod && event.key.toLowerCase() === 's') { event.preventDefault(); clearTimeout(state.saveTimer); saveNow(); toast('Board gespeichert.', 'success'); return; }
     if (event.key === 'Escape') {
       dom.library.hidden = true; features.closePanel(); setTool('select'); closeBoards(); dom.shapePopover.hidden = true;
       if (state.contextFlyout) { state.contextFlyout = null; renderSelectionMenu(); return; }
@@ -1813,13 +1785,10 @@
 
   const userProfile = createDenkbrettUserProfile({ state, dom, $, $$, svg, render, renderCanvasOnly, getSetting, setSetting, toast, finishTextEdit });
   userProfile.setup();
-  const uml = createDenkbrettUml({ canEditBoard, state, dom, $, $$, id, clone, clamp, svg, element, pushHistory, markChanged, render, finishTextEdit, toast,
+  const uml = createDenkbrettUml({ state, dom, $, $$, id, clone, clamp, svg, element, pushHistory, markChanged, render, finishTextEdit, toast,
     activeLayer: () => features.activeLayer(), isLocked: item => features.locked(item) });
   const wireframes = createDenkbrettWireframes({ state, dom, $, $$, svg, addText, clone, id, beginTextEdit, element, createColorPalette });
-  const features = createCanvasBoardTools({ colors: COLORS, createColorPalette, canEditBoard, state, dom, uml, wireframes, setupLibrary, gridUnit: GRID_SIZE, $, $$, id, clone, clamp, svg, element, drawElement, addText, pushHistory, markChanged, render, renderSelectionMenu, setTool, setSelection, updateSelected, worldPoint, screenPoint, zoomAt, fitContent, beginTextEdit, finishTextEdit, duplicateSelected, deleteSelected, groupSelected, ungroupSelected, reorder, toast, templates, addTemplate, openBoards, createBoard, createExampleBoard, loadBoard, renameBoard, exportBoard, saveNow, updateHistoryButtons });
-  sharing = typeof createDenkbrettDrive === 'function' ? createDenkbrettDrive({ state, dom, $, $$, clone, id,
-    render, setTool, fitContent, newBoard, finishTextEdit, loadBoard, saveBoardDirect, validateBoard, portableBoard, resetTracking: () => userProfile.resetTracking(), captureEditorDraft: () => uml.draftBoard(state.board),
-    setSaveStatus, toast, downloadJson, closeBoards, closePanels: () => { features.closePanel(); dom.library.hidden = true; } }) : null;
+  const features = createCanvasBoardTools({ colors: COLORS, createColorPalette, state, dom, uml, wireframes, setupLibrary, gridUnit: GRID_SIZE, $, $$, id, clone, clamp, svg, element, drawElement, addText, pushHistory, markChanged, render, renderSelectionMenu, setTool, setSelection, updateSelected, worldPoint, screenPoint, zoomAt, fitContent, beginTextEdit, finishTextEdit, duplicateSelected, deleteSelected, groupSelected, ungroupSelected, reorder, toast, templates, addTemplate, openBoards, createBoard, createExampleBoard, loadBoard, renameBoard, exportBoard, saveNow, updateHistoryButtons });
   uml.setup();
   features.setup();
   init();

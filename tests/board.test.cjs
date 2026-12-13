@@ -1152,19 +1152,15 @@ test('nested groups copy and JSON round-trip with independent IDs and correct co
     assert.ok(!originalIds.has(item.id));
     if (item.type === 'connector') for (const key of ['fromId', 'toId']) if (item[key]) assert.ok(!originalIds.has(item[key]));
   });
-  for (const preserveIds of [false, true]) {
-    const imported = api.validateBoard(JSON.parse(JSON.stringify(state.board)), { preserveIds });
-    state.board = imported;
-    assert.equal(imported.elements.length, 2);
-    assert.ok(imported.elements.every(item => item.fill === 'transparent'));
-    walk(imported.elements, item => { if (item.type === 'connector') assert.ok(features.endpoints(item), item.id); });
-    const restored = imported.elements[1]; state.selection = [restored.id]; api.ungroupSelected();
-    const nested = state.board.elements.find(e => e.type === 'group' && e.id !== imported.elements[0].id);
-    state.selection = [nested.id]; api.ungroupSelected();
-    const ids = []; walk(state.board.elements, item => ids.push(item.id)); assert.equal(new Set(ids).size, ids.length);
-    // Return to the still-grouped source board for the next import mode.
-    state.board.elements = [group, copy];
-  }
+  const imported = api.validateBoard(JSON.parse(JSON.stringify(state.board)));
+  state.board = imported;
+  assert.equal(imported.elements.length, 2);
+  assert.ok(imported.elements.every(item => item.fill === 'transparent'));
+  walk(imported.elements, item => { if (item.type === 'connector') assert.ok(features.endpoints(item), item.id); });
+  const restored = imported.elements[1]; state.selection = [restored.id]; api.ungroupSelected();
+  const nested = state.board.elements.find(e => e.type === 'group' && e.id !== imported.elements[0].id);
+  state.selection = [nested.id]; api.ungroupSelected();
+  const ids = []; walk(state.board.elements, item => ids.push(item.id)); assert.equal(new Set(ids).size, ids.length);
 });
 
 test('deleting a group removes connections incident to nested members and undo restores everything', () => {

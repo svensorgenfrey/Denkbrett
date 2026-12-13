@@ -214,7 +214,6 @@ function createDenkbrettUml(api) {
     }, true);
   }
   function open(frame = null) {
-    if (api.canEditBoard && !api.canEditBoard()) return;
     if (!state.board) return;
     if (frame && api.isLocked(frame)) { toast('Dieser UML-Frame ist gesperrt.'); return; }
     if (isOpen()) return;
@@ -227,25 +226,12 @@ function createDenkbrettUml(api) {
     $('#uml-save').textContent = frameId ? 'Änderungen übernehmen' : 'Diagramm erstellen';
     refresh(true); dialog.showModal(); $('#uml-name').focus();
   }
-  function draftBoard(board) {
-    if (!isOpen() || !draft || JSON.stringify(draft) === original) return null;
-    const copy = clone(board);
-    let frame = frameId && copy.elements.find(item => item.id === frameId);
-    if (!frame) {
-      frame = { id: id(), type: 'frame', frameId: null, x: 0, y: 0, w: draft.width, h: draft.height,
-        fill: '#fff', stroke: '#c4d2c9', layerId: api.activeLayer() };
-      copy.elements.push(frame);
-    }
-    frame.uml = clone(draft); frame.text = draft.name; frame.h = frame.w * draft.height / draft.width;
-    return copy;
-  }
   function close() {
     if (!isOpen()) return;
     dialog.close(); draft = null; drag = null; connectFrom = null; connecting = false;
     focusBefore?.focus?.({ preventScroll: true });
   }
   function save() {
-    if (api.canEditBoard && !api.canEditBoard()) return;
     try { draft.name = draft.name.trim() || types[draft.type].name; validate(draft); }
     catch (error) { status(error.message); return; }
     let frame = frameId && state.board.elements.find(e => e.id === frameId);
@@ -444,5 +430,5 @@ function createDenkbrettUml(api) {
     wrapper.append(svg('rect', { x: 0, y: 0, width: frame.w, height: frame.h, fill: 'transparent', 'pointer-events': 'all', 'data-uml-diagram': frame.id }));
     const title = svg('title'); title.textContent = 'Doppelklick: im UML-Editor bearbeiten'; wrapper.append(title);
   }
-  return { setup, open, close, save, draftBoard, isOpen, validate, draw, example, types };
+  return { setup, open, close, save, isOpen, validate, draw, example, types };
 }
