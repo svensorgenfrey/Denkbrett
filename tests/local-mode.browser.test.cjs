@@ -137,10 +137,7 @@ for (const mode of ['file', 'http']) {
     const payload = await exported(page);
     assert.equal(payload.boards[0].id, 'legacy-a'); assert.equal(payload.boards[0].elements[0].text, 'Wieder lokal bearbeitbar');
     assert.equal('drive' in payload.boards[0], false);
-    await page.locator('[data-element-id="legacy-link"]').click({ position: { x: 60, y: 60 } });
-    await page.locator('[data-flyout="content"]').click();
-    assert.equal(await page.getByRole('link', { name: 'In neuem Tab öffnen' }).getAttribute('href'), 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
-    assert.equal(await page.getByRole('button', { name: 'Video auf dem Canvas abspielen' }).count(), 0);
+    assert.equal(await page.locator('[data-element-id="legacy-link"]').count(), 0);
     assert.equal(await page.locator('iframe').count(), 0);
     await page.locator('#board-trigger').click();
     await page.locator('.board-card').filter({ hasText: 'legacy-b' }).click();

@@ -80,8 +80,8 @@ test('title commits on blur, follows board switches and leaves other panel headi
   assert.equal(await page.getByRole('checkbox', { name: 'Punktraster ausblenden', exact: true }).isChecked(), false);
   await page.locator('#board-trigger').click(); await page.locator('.board-card').filter({ hasText: 'Umbenannt' }).click();
   assert.equal(await page.locator('#feature-title').textContent(), 'Umbenannt');
-  await page.getByRole('button', { name: 'Dateien & Medien', exact: true }).click();
-  assert.equal(await page.locator('#feature-title').textContent(), 'Dateien & Medien');
+  await page.getByRole('button', { name: 'Weitere Funktionen', exact: true }).click();
+  assert.equal(await page.locator('#feature-title').textContent(), 'Weitere Funktionen');
   assert.equal(await page.locator('#feature-eyebrow').isVisible(), true);
 }));
 

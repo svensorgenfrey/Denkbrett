@@ -348,6 +348,7 @@
     return { x: item.x, y: item.y + item.h / 2 };
   }
   function drawElement(parent, item, nested = false) {
+    if (!features.supported(item)) return;
     if (!nested && !features.visible(item)) return;
     if (nested && item.hidden) return;
     const wrapperAttrs = nested ? {} : item.type === 'connector'
@@ -981,7 +982,7 @@
       else if (arrowSelection) button.hidden = !arrowFlyouts.includes(button.dataset.flyout);
       else if (button.dataset.flyout === 'stroke') button.hidden = true;
       else if (button.dataset.flyout === 'tags') button.hidden = !noteSelection;
-      else if (button.dataset.flyout === 'content') button.hidden = selected.length !== 1 || !wireframes.owns(selected[0]) && !['table','kanban','task','timeline','document','slide','embed','file'].includes(selected[0].type);
+      else if (button.dataset.flyout === 'content') button.hidden = selected.length !== 1 || !wireframes.owns(selected[0]) && !['table','kanban','task','timeline'].includes(selected[0].type);
       else button.hidden = managed && !['layers', 'arrange'].includes(button.dataset.flyout);
     });
     const paint = item => item.type === 'table' ? features.tableHeaderFill(item) : ['connector', 'edge', 'line'].includes(item.type) ? item.stroke || '#64748b' : item.fill || '#ffffff';
@@ -1669,7 +1670,7 @@
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Die Datei enthält kein gültiges Board.');
     if (!Array.isArray(input.elements)) throw new Error('Im Board fehlen die Objekte.');
     if (input.elements.length > 20000) throw new Error('Das Board enthält mehr als 20.000 Objekte.');
-    const allowed = new Set(['note-square', 'note', 'rect', 'square', 'circle', 'ellipse', 'polygon', 'group', 'connector', 'frame', 'path', 'edge', 'image', 'file', 'embed', 'table', 'kanban', 'task', 'timeline', 'document', 'slide', 'diamond', 'triangle', 'cylinder', 'wireframe']);
+    const allowed = new Set(['note-square', 'note', 'rect', 'square', 'circle', 'ellipse', 'polygon', 'group', 'connector', 'frame', 'path', 'edge', 'image', 'table', 'kanban', 'task', 'timeline', 'diamond', 'triangle', 'cylinder', 'wireframe']);
     const importedIds = new Map();
     const checkElement = (item, depth = 0) => {
       if (!item || typeof item !== 'object' || depth > 6) throw new Error('Das Board enthält eine ungültige Objektstruktur.');

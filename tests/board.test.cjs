@@ -104,7 +104,7 @@ test('all example objects survive a JSON import, with remapped connector endpoin
 test('new structured types and embedded images round-trip without losing their content',()=>{
   const {state,validateBoard}=fixture();
   const base={x:0,y:0,w:300,h:200,fill:'#fff',stroke:'#555'};
-  const entries=[{type:'table',cells:[['Name','Status'],['Test','Offen']]},{type:'kanban',columns:[{name:'Offen',cards:['Aufgabe']}]},{type:'timeline',periods:6,entries:[{title:'Start',start:0,duration:2}]},{type:'path',baseW:50,baseH:50,points:[[0,0],[50,50]]},{type:'image',src:'data:image/png;base64,AAAA'},{type:'file',src:'data:application/pdf;base64,AAAA'},{type:'embed',url:'https://example.com'},{type:'document',title:'Dokument',text:'Inhalt'},{type:'slide',title:'Folie'},{type:'task',status:'Offen'},{type:'diamond'},{type:'cylinder'},{type:'triangle'},{type:'edge',arrow:true}];
+  const entries=[{type:'table',cells:[['Name','Status'],['Test','Offen']]},{type:'kanban',columns:[{name:'Offen',cards:['Aufgabe']}]},{type:'timeline',periods:6,entries:[{title:'Start',start:0,duration:2}]},{type:'path',baseW:50,baseH:50,points:[[0,0],[50,50]]},{type:'image',src:'data:image/png;base64,AAAA'},{type:'task',status:'Offen'},{type:'diamond'},{type:'cylinder'},{type:'triangle'},{type:'edge',arrow:true}];
   state.board.elements=entries.map((e,i)=>({...base,...e,id:`item-${i}`}));
   const result=validateBoard(JSON.parse(JSON.stringify(state.board)));
   assert.equal(result.elements.length,entries.length);assert.equal(result.elements[0].cells[1][0],'Test');assert.equal(result.elements[4].src,'data:image/png;base64,AAAA');
@@ -172,7 +172,7 @@ test('automatic text height survives JSON while existing manually sized labels r
   state.board.elements[0].autoHeight = 'yes'; assert.throws(() => validateBoard(state.board), /Textfeldhöhe/);
 });
 test('canvas tools create objects in the dragged rectangle and open labels for text, sticky notes and shapes', () => {
-  for (const tool of ['note', 'note-wide', 'text', 'shape:rect', 'frame', 'structured:table', 'structured:kanban', 'structured:task', 'structured:timeline', 'structured:document', 'structured:slide', 'diagram:mindmap']) {
+  for (const tool of ['note', 'note-wide', 'text', 'shape:rect', 'frame', 'structured:table', 'structured:kanban', 'structured:task', 'structured:timeline', 'diagram:mindmap']) {
     const { state, features, undo, redo, finishTextEdit } = fixture();
     state.tool = tool;
     assert.equal(features.begin(pointer(300, 240), { x: 300, y: 240 }), true, tool);
@@ -646,15 +646,6 @@ test('keyboard moves use grid steps, and disabling snapping allows fine position
   api.dispatchKey({ key: 'ArrowRight', target: api.document.body, preventDefault(){} }); assert.equal(item.x, 48); assert.equal(item.y, 48);
   api.state.board.settings.snap = false;
   api.dispatchKey({ key: 'ArrowRight', target: api.document.body, preventDefault(){} }); assert.equal(item.x, 49);
-});
-test('bulk sticky notes are inserted on grid points without losing their spacing', () => {
-  const api = fixture({ snap: true }); api.features.setup();
-  api.toolButton('Weitere Werkzeuge').onclick();
-  descendants(api.node('#feature-content')).find(node => node.textContent === 'Mehrere Haftnotizen erstellen').onclick();
-  const textarea = descendants(api.node('#feature-content')).find(node => node.tagName === 'TEXTAREA'); textarea.value = 'Eins\nZwei\nDrei\nVier\nFünf';
-  descendants(api.node('#feature-content')).find(node => node.textContent === 'Notizen erstellen').onclick();
-  assert.equal(api.state.board.elements.length, 5);
-  for (const item of api.state.board.elements) { assert.equal(item.x % 24, 0); assert.equal(item.y % 24, 0); }
 });
 
 test('double-click selects a frame on its free surface and edits only clicked object labels or the frame title', () => {
@@ -1256,4 +1247,25 @@ test('Alt frame constraints are temporary and do not change other shape resize b
   resizeItem(frame, start, 'se', 120, 40, false); assert.equal(frame.w, 600); assert.equal(frame.h, 328);
   const rect = { ...start, type: 'rect' }; resizeItem(rect, { ...rect }, 'se', 120, 40, true);
   assert.equal(rect.w, 600); assert.equal(rect.h, 328);
+});
+
+test('removed documents, slides, attachments and weblinks are hidden and rejected on JSON import', () => {
+  const api = fixture();
+  for (const type of ['document', 'slide', 'file', 'embed']) {
+    const item = { id: type, type, x: 0, y: 0, w: 200, h: 150, title: 'Alt', text: 'Inhalt' };
+    assert.equal(api.features.visible(item), false);
+    assert.throws(() => api.validateBoard({ elements: [item] }), /Unbekannter Objekttyp/);
+    api.state.tool = `structured:${type}`;
+    assert.equal(api.features.begin(pointer(100, 100), { x: 100, y: 100 }), false);
+    assert.equal(api.state.board.elements.length, 0); assert.equal(api.state.undo.length, 0);
+  }
+});
+
+test('JSON image imports enforce PNG/JPG and the same 2 MB limit', () => {
+  const { validateBoard } = fixture(), bytes = fs.readFileSync(path.join(root, 'tests/fixtures/sample.png')), limit = 2 * 1024 * 1024;
+  const input = src => ({ elements: [{ id:'image',type:'image',x:0,y:0,w:40,h:30,src }] });
+  for (const format of ['gif','webp','avif','svg+xml']) assert.throws(() => validateBoard(input(`data:image/${format};base64,AAAA`)), /ungültiges Bild/);
+  const source = size => `data:image/png;base64,${Buffer.concat([bytes,Buffer.alloc(size-bytes.length)]).toString('base64')}`;
+  assert.equal(validateBoard(input(source(limit))).elements[0].type, 'image');
+  assert.throws(() => validateBoard(input(source(limit+1))), /ungültiges Bild/);
 });
