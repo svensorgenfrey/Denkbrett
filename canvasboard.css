@@ -346,6 +346,13 @@ button[hidden]{display:none!important}
 .user-menu-toggle input{width:18px;height:18px;flex:none;accent-color:#4262ff}
 .user-menu-info{margin:14px 0 0;font-size:11px;line-height:1.5;color:#8a8e9b}
 .user-menu{max-height:calc(100dvh - var(--header-height) - 16px);overflow-y:auto}
+.auto-export-settings{margin-top:18px;padding-top:16px;border-top:1px solid #e6e8ee}
+.auto-export-settings h3{margin:0;font-size:13px;font-weight:600;color:#41414f}
+.auto-export-settings [hidden]{display:none!important}
+.auto-export-settings .user-menu-toggle{margin-top:0}
+.auto-export-settings .wide-button{margin-top:12px}
+.auto-export-settings .user-menu-info{margin-top:10px;overflow-wrap:anywhere}
+#auto-export-status[data-error="true"]{color:#b42318}
 .profile-dialog{width:min(430px,calc(100vw - 32px));padding:28px;border:1px solid #e5e8ed;border-radius:14px;background:#fff;color:#343447;box-shadow:0 20px 70px #20263430}
 .profile-dialog::backdrop{background:#252b3b50;backdrop-filter:blur(3px)}
 .profile-dialog h2{margin:18px 0 10px;font-size:22px;line-height:1.3}

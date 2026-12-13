@@ -10,7 +10,7 @@
     <title>Denkbrett</title>
     <link rel="icon" type="image/svg+xml" href="./assets/denkbrett-icon.svg" />
     <link rel="stylesheet" href="./styles.css?v=save-status-20261213-1" />
-    <link rel="stylesheet" href="./canvasboard.css?v=note-shadow-20261213-2" />
+    <link rel="stylesheet" href="./canvasboard.css?v=auto-export-20261213-2" />
   </head>
   <body>
     <header class="topbar">
@@ -37,6 +37,16 @@
       <button id="change-user-name" class="wide-button" type="button">Namen ändern</button>
       <label class="user-menu-toggle"><input id="show-note-editors" type="checkbox" role="switch" /><span>Letzten Bearbeiter auf Haftnotizen anzeigen</span></label>
       <p class="user-menu-info">Dein Name und diese Einstellung werden in diesem Browser gespeichert.</p>
+      <section class="auto-export-settings" aria-label="Automatischer JSON-Export">
+        <h3 id="auto-export-unavailable" hidden>JSON-Sicherung</h3>
+        <label id="auto-export-toggle" class="user-menu-toggle"><input id="auto-export-enabled" type="checkbox" role="switch" aria-describedby="auto-export-description auto-export-status" disabled /><span>Automatischer JSON-Export</span></label>
+        <p id="auto-export-description" class="user-menu-info">Alle Boards inklusive Bilder bei Änderungen sichern. Pro Tag eine neue Datei; die heutige Datei wird aktualisiert. Läuft, solange Denkbrett geöffnet ist.</p>
+        <button id="auto-export-directory" class="wide-button" type="button" disabled>Verzeichnis wählen …</button>
+        <p id="auto-export-folder" class="user-menu-info" hidden></p>
+        <p id="auto-export-status" class="user-menu-info" role="status">Automatischer Export ist ausgeschaltet.</p>
+        <button id="auto-export-resume" class="wide-button" type="button" hidden>Ordnerzugriff erlauben</button>
+        <button id="auto-export-manual" class="wide-button" type="button" hidden>Alle Boards als JSON herunterladen</button>
+      </section>
     </aside>
     <dialog id="profile-dialog" class="profile-dialog" aria-labelledby="profile-title" aria-describedby="profile-description">
       <form id="profile-form">
@@ -172,6 +182,6 @@
     <script src="./uml-editor.js?v=local-20261213-1"></script>
     <script src="./wireframe-library.js?v=local-20261213-1"></script>
     <script src="./board-tools.js?v=fullscreen-icons-20261213-1"></script>
-    <script src="./app.js?v=task-tools-20261213-1"></script>
+    <script src="./app.js?v=auto-export-20261213-2"></script>
   </body>
 </html>

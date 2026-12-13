@@ -6,7 +6,7 @@
 
 ## Datenschutz und lokale Datenhaltung
 
-- Boards, Einstellungen und der Anzeigename werden ausschließlich in der lokalen Browserdatenbank IndexedDB gespeichert.
+- Boards, Einstellungen und der Anzeigename werden in der lokalen Browserdatenbank IndexedDB gespeichert. Auf Wunsch sichert der automatische JSON-Export alle Boards zusätzlich in einem selbst gewählten Verzeichnis.
 - Denkbrett lädt nur seine statischen Anwendungsdateien und sendet keine Boardinhalte an einen Server. Es gibt keine Backend-Aufrufe, Cloud-Anbindung oder Analyseübertragung.
 - Auch auf einem Webserver bleiben die Boards im jeweiligen Browser. Andere Personen erhalten durch den Aufruf derselben Webadresse keinen Zugriff auf deine Boards.
 - Bilder werden lokal eingebunden und beim JSON-Export in die exportierte Datei aufgenommen.
@@ -39,6 +39,7 @@ Der lokale Speicher gehört zum verwendeten Browserprofil und zum Speicherort be
 - **Automatisches Speichern:** Änderungen lokal im Browser sichern. Der Speicherstatus zeigt laufende Speichervorgänge, erfolgreiche Speicherung und Fehler an.
 - **Rückgängig und Wiederholen:** Bearbeitungsschritte zurücknehmen oder erneut anwenden.
 - **JSON-Import und -Export:** Boards einschließlich eingebundener Bilder sichern, übertragen und zur sequenziellen Bearbeitung weitergeben.
+- **Automatischer JSON-Export:** Alle Boards bei Änderungen in einem wählbaren Verzeichnis sichern; für jeden Kalendertag entsteht eine eigene JSON-Datei.
 - **PNG-Export:** Ganze Boards oder einzelne Frames einschließlich ihrer sichtbaren Objekte lokal als Bild speichern. Der Export enthält keine Raster- oder Auswahlmarkierungen. Boardexporte erhalten einen weißen Hintergrund mit etwas Rand; Frameexporte umfassen den Frame-Ausschnitt einschließlich untergeordneter Frames, Gruppen und Bilder. Zoom und Bildschirmauflösung verändern den Export nicht.
 - **Starthilfe und Beispielboard:** Beim ersten Start entsteht ein Beispielboard. Leere Boards zeigen eine kurze Anleitung und bieten das Einfügen eines Beispiels an. Die Starthilfe verschwindet mit dem ersten Objekt.
 - **Tastenkürzel:** Häufige Aktionen und Werkzeuge per Tastatur bedienen, etwa W für Wireframes oder Leertaste + Ziehen zum Verschieben der Ansicht.
@@ -46,6 +47,18 @@ Der lokale Speicher gehört zum verwendeten Browserprofil und zum Speicherort be
 Der PNG-Export öffnet direkt den nativen Speicherdialog, sofern der Browser die dafür nötige Schnittstelle unterstützt. Dessen Fenstertitel wird vom Browser vorgegeben; „Frame als PNG speichern“ beziehungsweise „Board als PNG speichern“ erscheint als Dateitypbezeichnung. In anderen Browsern wird die PNG-Datei über die übliche Downloadfunktion gespeichert; ob dabei ein Speicherdialog erscheint, hängt von den Browsereinstellungen ab. Zusätzliche Exportdialoge gibt es nicht. Sehr große Exporte werden automatisch auf eine browsergeeignete Bildgröße verkleinert.
 
 Dokumenten-, Folien-, Weblink- und Dateianhangsobjekte werden nicht mehr unterstützt oder angezeigt. Ältere JSON-Boards mit solchen Objekten können nicht importiert werden.
+
+## Automatische JSON-Sicherung
+
+Öffne das Nutzermenü rechts oben und wähle unter **Automatischer JSON-Export** über **Verzeichnis wählen …** einen Zielordner. Die Sicherung wird damit eingeschaltet und erstellt sofort eine Datei mit allen Boards, eingebundenen Bildern und gespeicherten Bearbeiternamen. Den Ordner kannst du dort ändern; über den Schalter lässt sich der automatische Export ausschalten.
+
+Änderungen werden nach einer kurzen Schreibpause von 350 ms gesichert. Auch das Anlegen, Importieren, Umbenennen, Duplizieren und Löschen von Boards aktualisiert die Sicherung. Pro lokalem Kalendertag wird `denkbrett-boards-JJJJ-MM-TT.json` geschrieben: Die heutige Datei wird aktualisiert, Dateien früherer Tage bleiben erhalten. Die Dateien verwenden das bestehende JSON-Format und können über **Importieren** wieder eingelesen werden.
+
+Die Sicherung läuft, solange Denkbrett geöffnet ist. Ein Tageswechsel erstellt auch ohne Bearbeitung eine neue Datei. Nach dem Wiederöffnen oder Aufwecken wird die Sicherung fortgesetzt; für Tage mit geschlossener Anwendung werden keine Dateien nachträglich erzeugt. Warte vor dem Schließen im Nutzermenü auf **Zuletzt gesichert**.
+
+Der Ordnerzugriff nutzt die [File System Access API](https://developer.chrome.com/docs/capabilities/web-apis/file-system-access), beispielsweise in Chrome oder Edge. Öffne Denkbrett als lokale Datei, über HTTPS oder auf localhost. Browser ohne diese Schnittstelle zeigen einen Hinweis; der manuelle JSON-Export steht weiterhin zur Verfügung. Zielordner und Aktivierung werden in diesem Browser gespeichert. Falls der Browser nach einem Neustart die Schreibfreigabe erneut benötigt, klicke im Nutzermenü auf **Ordnerzugriff erlauben**. Bei Schreibfehlern pausiert die Sicherung und zeigt den Grund an; **Erneut versuchen** setzt sie mit dem aktuellen Boardstand fort. Denkbrett überträgt dabei keine Daten an einen Server.
+
+**Firefox:** Firefox unterstützt die für die Ordnerauswahl benötigte Methode [`showDirectoryPicker()`](https://developer.mozilla.org/en-US/docs/Web/API/Window/showDirectoryPicker) nicht. Auch HTTPS oder localhost schalten diese Funktion in Firefox nicht frei. Das Nutzermenü zeigt deshalb einen Hinweis und **Alle Boards als JSON herunterladen** statt nicht bedienbarer Steuerelemente für die automatische Ordnersicherung. Der manuelle Download enthält ebenfalls alle Boards und Bilder; seinen Speicherort bestimmt Firefox beziehungsweise der Speicherdialog. Eine automatische Sicherung in einen frei gewählten Ordner lässt sich in Firefox mit einer reinen Webseite nicht umsetzen.
 
 ## Sequenziell zusammenarbeiten
 

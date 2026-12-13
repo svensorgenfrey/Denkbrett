@@ -211,6 +211,7 @@
       loadBoard(fallback.id, false);
     }
     await userProfile.load();
+    await autoExport.load();
     setupLibrary();
     setupObservers();
     render();
@@ -261,6 +262,7 @@
     setSaveStatus('saving', 'Speichert …');
     clearTimeout(state.saveTimer);
     state.saveTimer = setTimeout(saveNow, 350);
+    autoExport.changed();
   }
   function queueSaveSnapshot(snapshot) {
     if (!state.db) return Promise.resolve();
@@ -1508,6 +1510,7 @@
     const board = newBoard(name);
     const size = dom.workspace.getBoundingClientRect(); board.view = { x: size.width / 2, y: size.height / 2, zoom: 1 };
     state.boards.push(board);
+    autoExport.changed();
     if (state.db) await dbRequest('boards', 'readwrite', store => store.put(board));
     loadBoard(board.id);
     closeBoards();
@@ -1538,9 +1541,11 @@
       if (state.db) await dbRequest('boards', 'readwrite', store => store.put(replacement));
     }
     if (state.board.id === board.id) loadBoard(state.boards[0].id);
+    autoExport.changed();
     renderBoardList(); toast('Board gelöscht.', 'success');
   }
   async function saveBoardDirect(board) {
+    autoExport.changed();
     if (!state.db) return;
     try { await dbRequest('boards', 'readwrite', store => store.put(clone(board))); }
     catch (error) { toast(`Board konnte nicht gespeichert werden: ${error.message}`, 'error'); }
@@ -1656,13 +1661,160 @@
     return exportPng({ filename: `${filenamePart(state.board.name)}.png`, label: 'Board als PNG speichern', pickerId: 'denkbrett-board-png', source: boardPngSource });
   }
   function portableBoard(board) { const result = clone(board); delete result.drive; return result; }
+  function createAutomaticJsonExport() {
+    const supported = typeof window.showDirectoryPicker === 'function' && window.isSecureContext;
+    let directory = null, enabled = false, allowed = false, ready = false, configuring = false;
+    let pending = false, writing = false, timer = null, dayTimer = null, generation = 0;
+    let lastDay = '', lastSaved = '', problem = '';
+    const datePart = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+    function update() {
+      const available = supported && !!state.db && ready;
+      $('#auto-export-toggle').hidden = !supported;
+      $('#auto-export-unavailable').hidden = supported;
+      $('#auto-export-description').hidden = !supported;
+      $('#auto-export-directory').hidden = !supported;
+      $('#auto-export-manual').hidden = supported;
+      $('#auto-export-manual').disabled = !ready || !state.boards.length;
+      if (!configuring) $('#auto-export-enabled').checked = enabled;
+      $('#auto-export-enabled').disabled = !available || configuring;
+      $('#auto-export-directory').disabled = !available || configuring;
+      $('#auto-export-directory').textContent = directory ? 'Verzeichnis ändern …' : 'Verzeichnis wählen …';
+      $('#auto-export-folder').hidden = !directory;
+      $('#auto-export-folder').textContent = directory ? `Zielordner: ${directory.name}` : '';
+      $('#auto-export-resume').hidden = !enabled || allowed || !available;
+      $('#auto-export-resume').disabled = configuring;
+      $('#auto-export-resume').textContent = problem ? 'Erneut versuchen' : 'Ordnerzugriff erlauben';
+      let status = 'Automatischer Export ist ausgeschaltet.';
+      if (!supported) status = window.isSecureContext
+        ? 'Dieser Browser unterstützt keine automatische Sicherung in einen gewählten Ordner. In Firefox kannst du alle Boards hier manuell als JSON herunterladen. Automatischer Ordnerzugriff ist z. B. in Chrome oder Edge möglich.'
+        : 'Diese Verbindung erlaubt keinen automatischen Ordnerzugriff. Öffne Denkbrett als lokale Datei oder über HTTPS/localhost in einem Browser mit Ordnerzugriff (z. B. Chrome oder Edge). Hier kannst du alle Boards manuell herunterladen.';
+      else if (!state.db && ready) status = 'Der lokale Speicher ist nicht verfügbar. Die automatische Sicherung kann nicht eingerichtet werden.';
+      else if (enabled) {
+        if (problem) status = `Sicherung pausiert: ${problem}`;
+        else if (!allowed) status = 'Bitte erlaube den Ordnerzugriff, um die Sicherung fortzusetzen.';
+        else if (writing || pending) status = 'JSON-Sicherung wird gespeichert …';
+        else if (lastSaved) status = `Zuletzt gesichert: ${lastSaved}`;
+        else status = 'Automatische Sicherung ist eingeschaltet.';
+      }
+      $('#auto-export-status').textContent = status;
+      $('#auto-export-status').dataset.error = String(enabled && (!allowed || !!problem));
+    }
+    function scheduleDay() {
+      clearTimeout(dayTimer);
+      if (!enabled) return;
+      const now = new Date(), midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      dayTimer = setTimeout(() => { changed(); scheduleDay(); }, Math.max(1000, midnight - now));
+    }
+    function changed() {
+      if (!ready || !enabled) return;
+      pending = true;
+      clearTimeout(timer);
+      timer = setTimeout(flush, 350);
+      update();
+    }
+    async function flush() {
+      if (writing || !pending || !enabled || !allowed || !directory) return;
+      writing = true; pending = false;
+      const target = directory, current = generation, now = new Date();
+      let stream;
+      update();
+      try {
+        if (await target.queryPermission({ mode: 'readwrite' }) !== 'granted') {
+          if (current === generation) {
+            allowed = false; pending = true;
+            toast('Automatische JSON-Sicherung pausiert. Bitte erlaube den Ordnerzugriff im Nutzermenü.', 'error');
+          }
+          return;
+        }
+        if (current !== generation) return;
+        // Snapshot all boards before asynchronous file operations. A later change
+        // schedules another write; files are never written concurrently.
+        const content = JSON.stringify(jsonExport(state.boards, now), null, 2);
+        const filename = `denkbrett-boards-${datePart(now)}.json`;
+        const file = await target.getFileHandle(filename, { create: true });
+        if (current !== generation) return;
+        stream = await file.createWritable();
+        await stream.write(content);
+        await stream.close(); stream = null;
+        if (current === generation) {
+          lastDay = datePart(now);
+          lastSaved = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short', timeStyle: 'medium' }).format(now);
+          problem = '';
+        }
+      } catch (error) {
+        if (stream) { try { await stream.abort(); } catch { /* The stream may already be closed. */ } }
+        if (current === generation) {
+          allowed = false; pending = true;
+          problem = error.message || 'Die Datei konnte nicht geschrieben werden.';
+          toast(`Automatischer JSON-Export fehlgeschlagen: ${problem}`, 'error');
+        }
+      } finally {
+        writing = false; update();
+        if (pending && enabled && allowed) { clearTimeout(timer); timer = setTimeout(flush, 0); }
+      }
+    }
+    async function configure(action) {
+      if (configuring) return;
+      configuring = true; update();
+      try {
+        // Open permission dialogs directly in the click handler's activation.
+        const nextDirectory = action === 'choose' || (action === 'enable' && !directory)
+          ? await window.showDirectoryPicker({ id: 'denkbrett-json-backup', mode: 'readwrite', ...(directory ? { startIn: directory } : {}) })
+          : directory;
+        const nextEnabled = action !== 'disable';
+        const nextAllowed = nextEnabled ? await nextDirectory.requestPermission({ mode: 'readwrite' }) === 'granted' : false;
+        await setSetting('automaticJsonExport', { directory: nextDirectory, enabled: nextEnabled });
+        generation++;
+        directory = nextDirectory; enabled = nextEnabled; allowed = nextAllowed;
+        problem = ''; lastSaved = ''; lastDay = ''; pending = false;
+        clearTimeout(timer); scheduleDay();
+        if (enabled) changed();
+      } catch (error) {
+        if (error.name !== 'AbortError') toast(`Automatischen Export einrichten fehlgeschlagen: ${error.message || 'Unbekannter Fehler'}`, 'error');
+      } finally { configuring = false; update(); }
+    }
+    async function load() {
+      try {
+        if (supported && state.db) {
+          const saved = (await getSetting('automaticJsonExport'))?.value;
+          directory = saved?.directory || null;
+          enabled = saved?.enabled === true && !!directory;
+          if (enabled) allowed = await directory.queryPermission({ mode: 'readwrite' }) === 'granted';
+        }
+      } catch (error) {
+        allowed = false;
+        problem = error.message || 'Die Einstellung konnte nicht geladen werden.';
+        toast('Die automatische JSON-Sicherung konnte nicht wiederhergestellt werden.', 'error');
+      }
+      ready = true; update(); scheduleDay();
+      if (enabled) changed();
+    }
+    function checkDay() {
+      if (enabled && lastDay !== datePart(new Date())) changed();
+      scheduleDay();
+    }
+    function setup() {
+      $('#auto-export-directory').addEventListener('click', () => configure('choose'));
+      $('#auto-export-enabled').addEventListener('change', event => configure(event.currentTarget.checked ? 'enable' : 'disable'));
+      $('#auto-export-resume').addEventListener('click', () => configure('enable'));
+      $('#auto-export-manual').addEventListener('click', exportAll);
+      window.addEventListener('focus', checkDay);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkDay(); else flush(); });
+      window.addEventListener('pagehide', flush);
+    }
+    return { setup, load, changed };
+  }
+  function jsonExport(boards, now = new Date()) {
+    return { format: EXPORT_FORMAT, version: EXPORT_VERSION, exportedAt: now.toISOString(), boards: boards.map(portableBoard) };
+  }
   function exportBoard(board = state.board) {
-    const payload = { format: EXPORT_FORMAT, version: EXPORT_VERSION, exportedAt: new Date().toISOString(), boards: [portableBoard(board)] };
+    const payload = jsonExport([board]);
     downloadJson(payload, `${filenamePart(board.name)}.folio.json`);
     toast('Board exportiert.', 'success');
   }
   function exportAll() {
-    const payload = { format: EXPORT_FORMAT, version: EXPORT_VERSION, exportedAt: new Date().toISOString(), boards: state.boards.map(portableBoard) };
+    const payload = jsonExport(state.boards);
     downloadJson(payload, 'folio-boards-backup.json');
     toast(`${state.boards.length} Boards exportiert.`, 'success');
   }
@@ -1750,6 +1902,7 @@
         state.boards.push(board);
       }
       state.boards.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+      autoExport.changed();
       loadBoard(imports[0].id); closeBoards();
       toast(`${imports.length} ${imports.length === 1 ? 'Board' : 'Boards'} importiert.`, 'success');
     } catch (error) {
@@ -1902,6 +2055,8 @@
 
   const userProfile = createDenkbrettUserProfile({ state, dom, $, $$, svg, render, renderCanvasOnly, getSetting, setSetting, toast, finishTextEdit });
   userProfile.setup();
+  const autoExport = createAutomaticJsonExport();
+  autoExport.setup();
   const uml = createDenkbrettUml({ state, dom, $, $$, id, clone, clamp, svg, element, pushHistory, markChanged, render, finishTextEdit, toast,
     activeLayer: () => features.activeLayer(), isLocked: item => features.locked(item) });
   const wireframes = createDenkbrettWireframes({ state, dom, $, $$, svg, addText, clone, id, beginTextEdit, element, createColorPalette });
