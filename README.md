@@ -1,5 +1,7 @@
 # Denkbrett
 
+![Screenshot Denkbrett](docs/Denkbrett.png)
+
 **Denkbrett ist ein datenschutzoptimiertes Whiteboard für den Browser.** Boards, Einstellungen und dein Anzeigename bleiben lokal im Browser gespeichert. Die Anwendung funktioniert direkt als lokale Datei und auf einem statischen Webserver – ohne Backend, Benutzerkonto, Installation oder Build-Schritt. Die Oberfläche ist auf Deutsch.
 
 **Gleichzeitiges Bearbeiten eines Boards durch mehrere Personen gehört nicht zu den Zielen des Denkbrett-Projekts.** Vielleicht wird diese Funktion irgendwann in einem eigenen Branch umgesetzt. Derzeit könnt ihr nacheinander zusammenarbeiten: Eine Person bearbeitet ein Board, exportiert es als JSON-Datei und gibt diese an die nächste Person weiter. Diese importiert die Datei und setzt die Bearbeitung fort. Eine automatische Synchronisierung oder Zusammenführung paralleler Bearbeitungsstände gibt es nicht.
